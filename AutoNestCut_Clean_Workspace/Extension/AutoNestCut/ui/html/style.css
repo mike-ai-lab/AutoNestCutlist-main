@@ -1,5 +1,5 @@
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', sans-serif;
     margin: 0;
     padding: 0;
     background: #ffffff;
@@ -8,16 +8,16 @@ body {
     height: 100vh;
     font-size: 14px;
     color: #000000;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 /* Ensure consistent font across all elements */
-* {
-    font-family: inherit;
+*, *::before, *::after {
+    font-family: 'Inter', sans-serif !important;
 }
 
-table, th, td {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+table, th, td, h1, h2, h3, h4, h5, h6, p, span, div, button, input, select, textarea, label {
+    font-family: 'Inter', sans-serif !important;
 }
 
 .header {
@@ -93,14 +93,14 @@ table, th, td {
 .header-content h1 {
     margin: 0;
     font-size: 18px;
-    font-weight: 900;
-    color: #1f2937;
+    font-weight: 600;
+    color: #000000;
 }
 
 .developer-credit {
     margin: 2px 0 0 0;
     font-size: 12px;
-    color: #6b7280;
+    color: #4a4a4a;
     font-weight: 500;
 }
 
@@ -112,32 +112,35 @@ table, th, td {
     border-radius: 6px;
 }
 
-.tab-button {
+/* Tab buttons in tab container */
+.tabs .tab-button {
     background: transparent;
     border: none;
     padding: 8px 16px;
-    border-radius: 4px;
+    border-radius: 6px;
     font-size: 14px;
     color: #656d76;
     cursor: pointer;
     transition: all 0.15s;
-    display: inline-flex; /* Ensure tab buttons also use flex for potential icon alignment */
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 500;
 }
 
-.tab-button:hover {
+.tabs .tab-button:hover {
     background: #ffffff;
     color: #24292e;
 }
 
-.tab-button.active {
+.tabs .tab-button.active {
     background: #ffffff;
     color: #24292e;
     box-shadow: 0 1px 3px rgba(0,0,0,0.12);
 }
 
-.tab-button:disabled {
+.tabs .tab-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -154,8 +157,9 @@ table, th, td {
 }
 
 .config-container {
-    max-width: 900px;
-    margin: 0 auto;
+    /* Use full available width so cards and tables go from far left to far right */
+    max-width: none;
+    margin: 0;
     padding: 24px;
     overflow-y: auto;
     flex: 1;
@@ -171,33 +175,54 @@ table, th, td {
     flex-shrink: 0;
 }
 
-/* Consolidated styling for all icon buttons */
-.icon-btn, .material-icon-btn {
+/* Unified modern button styling for all buttons */
+.icon-btn, .material-icon-btn, button, .tab-button, .material-action-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 8px; /* Standard padding for square icon buttons */
-    min-width: 36px; /* Ensure a minimum size */
-    height: 36px; /* Ensure a consistent height */
-    border-radius: 6px; /* Standard border-radius for buttons */
+    padding: 8px 12px; /* Consistent padding for all buttons */
+    min-height: 36px; /* Consistent height */
+    border-radius: 8px; /* Modern rounded corners */
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all 0.2s ease;
     border: 1px solid #d0d7de;
     background: #ffffff;
-    color: #24292e; /* Default color for icons */
-    box-sizing: border-box; /* Include padding and border in element's total width and height */
-    white-space: nowrap; /* Prevent text wrapping for combined icon/text buttons */
+    color: #24292e;
+    box-sizing: border-box;
+    white-space: nowrap;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 14px;
+    font-weight: 500;
+    gap: 6px; /* Space between icon and text */
+    text-decoration: none;
+    outline: none;
 }
 
-.icon-btn:hover, .material-icon-btn:hover {
+/* Icon-only buttons get square dimensions */
+.icon-btn.icon-only, .material-icon-btn.icon-only {
+    min-width: 36px;
+    padding: 8px;
+}
+
+/* Default icon buttons without text */
+.table-controls .icon-btn,
+.header-controls .icon-btn,
+.material-actions .icon-btn {
+    min-width: 36px;
+    padding: 8px;
+}
+
+.icon-btn:hover, .material-icon-btn:hover, button:hover, .tab-button:hover, .material-action-btn:hover {
     background: #f6f8fa;
     border-color: #8c959f;
     transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
-.icon-btn:active, .material-icon-btn:active {
+.icon-btn:active, .material-icon-btn:active, button:active, .tab-button:active, .material-action-btn:active {
     transform: translateY(0);
-    transition: all 0.05s ease;
+    transition: all 0.1s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
 }
 
 .icon-btn svg, .material-icon-btn svg {
@@ -213,14 +238,15 @@ table, th, td {
     transform: scale(1.1);
 }
 
-/* Specific overrides for header action icons to make them light-themed */
+/* Header action buttons maintain light theme */
 .header-controls .action-buttons .tab-button.icon-btn.report-action-btn {
     background: #ffffff;
     color: #24292e;
     border: 1px solid #d0d7de;
     padding: 8px;
     min-width: 36px;
-    height: 36px;
+    min-height: 36px;
+    border-radius: 8px;
     box-shadow: none;
 }
 
@@ -228,18 +254,24 @@ table, th, td {
     background: #f6f8fa;
     border-color: #8c959f;
     transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
-/* Ensure consistent icon button styling across the app */
-.icon-btn.compact {
+/* Configuration tab buttons */
+.header-controls .action-buttons .tab-button:not(.icon-btn) {
     background: #ffffff;
-    border: 1px solid #d0d7de;
     color: #24292e;
+    border: 1px solid #d0d7de;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 500;
 }
 
-.icon-btn.compact:hover {
+.header-controls .action-buttons .tab-button:not(.icon-btn):hover {
     background: #f6f8fa;
     border-color: #8c959f;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 /* Styling for the 'Show Used Only' button feedback */
@@ -268,14 +300,18 @@ table, th, td {
 
 h2 {
     font-size: 16px;
-    font-weight: 900;
-    color: #1f2937;
+    font-weight: 600;
+    color: #000000;
     margin: 24px 0 12px 0;
-    padding-bottom: 6px;
-    border-bottom: 2px solid #e5e7eb;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* Ensure all table titles use Inter font */
+.parts-card-title, .table-wrapper h2, .report-container h2, h3 {
+    font-family: 'Inter', sans-serif !important;
 }
 
 .section {
@@ -289,7 +325,7 @@ h2 {
 label {
     display: block;
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 500;
     color: #000000;
     margin-bottom: 6px;
 }
@@ -328,13 +364,13 @@ input:focus {
     grid-template-columns: 1fr 100px 100px 100px 100px auto auto;
     gap: 12px;
     padding: 8px 12px;
-    background: #f8fafc;
+    background: #f5f5f5;
     border-radius: 6px;
     font-size: 14px;
-    font-weight: 900;
-    color: #1f2937;
+    font-weight: 700;
+    color: #000000;
     margin-bottom: 8px;
-    border: 1px solid #e5e7eb;
+    font-family: 'Inter', sans-serif !important;
 }
 
 .material-item {
@@ -349,14 +385,13 @@ input:focus {
 }
 
 .material-used {
-    background: #f0f9ff;
-    border-color: #0ea5e9;
-    box-shadow: 0 1px 3px rgba(14, 165, 233, 0.1);
+    background: #f5f5f5;
+    border-color: #d0d0d0;
 }
 
 .material-unused {
     background: #ffffff;
-    border-color: #e5e7eb;
+    border-color: #d0d7de;
 }
 
 .material-item input {
@@ -371,17 +406,12 @@ input:focus {
     gap: 4px;
 }
 
+/* Material action buttons now use unified styling */
 .material-action-btn {
-    background: #ffffff;
-    border: 1px solid #d0d7de;
-    padding: 4px 8px;
-    border-radius: 4px;
-    cursor: pointer;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
     font-size: 12px;
-}
-
-.material-action-btn:hover {
-    background: #f6f8fa;
 }
 
 .buttons-top {
@@ -393,32 +423,7 @@ input:focus {
     border: 1px solid #d0d7de;
 }
 
-button {
-    padding: 10px 16px;
-    margin: 0 6px;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    font-size: 14px;
-    background: #ffffff;
-    color: #24292e;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-}
-
-button:hover {
-    background: #f6f8fa;
-    border-color: #8c959f;
-    transform: translateY(-1px);
-}
-
-button:active {
-    transform: translateY(0);
-    transition: all 0.05s ease;
-}
+/* Remove redundant button styles - now handled by unified styling above */
 
 button svg {
     transition: transform 0.15s ease;
@@ -429,26 +434,40 @@ button:hover svg {
     transform: scale(1.05);
 }
 
-button.primary {
+/* Primary button variant */
+.icon-btn.primary, .material-icon-btn.primary, button.primary, .tab-button.primary, .material-action-btn.primary {
     background: #007cba;
     color: white;
     border-color: #007cba;
 }
 
-button.primary:hover {
+.icon-btn.primary:hover, .material-icon-btn.primary:hover, button.primary:hover, .tab-button.primary:hover, .material-action-btn.primary:hover {
     background: #005a87;
     border-color: #005a87;
 }
 
-button.secondary {
-    background: #6c757d;
+/* Secondary button variant */
+.icon-btn.secondary, .material-icon-btn.secondary, button.secondary, .tab-button.secondary, .material-action-btn.secondary {
+    background: #656d76;
     color: white;
-    border-color: #6c757d;
+    border-color: #656d76;
 }
 
-button.secondary:hover {
-    background: #545b62;
-    border-color: #545b62;
+.icon-btn.secondary:hover, .material-icon-btn.secondary:hover, button.secondary:hover, .tab-button.secondary:hover, .material-action-btn.secondary:hover {
+    background: #4c5561;
+    border-color: #4c5561;
+}
+
+/* Success button variant */
+.icon-btn.success, .material-icon-btn.success, button.success, .tab-button.success, .material-action-btn.success {
+    background: #28a745;
+    color: white;
+    border-color: #28a745;
+}
+
+.icon-btn.success:hover, .material-icon-btn.success:hover, button.success:hover, .tab-button.success:hover, .material-action-btn.success:hover {
+    background: #218838;
+    border-color: #218838;
 }
 
 /* Specific styling for the header action button group */
@@ -459,11 +478,30 @@ button.secondary:hover {
 }
 
 .table-wrapper {
+    overflow-x: auto;
+    overflow-y: visible;
     margin-bottom: 16px;
     border: 1px solid #d0d7de;
     border-radius: 6px;
+    max-width: 100%;
+    min-width: 0;
     width: 100%;
     display: block;
+}
+
+/* Ensure any table within a known container stretches to full width */
+.table-wrapper > table,
+.table-with-controls > table,
+.report-container table {
+    width: 100% !important;
+}
+
+/* Make inner table elements respect container width, remove stray gap */
+.report-container .table-with-controls,
+.report-container .table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 /* New container for tables with markdown buttons */
@@ -472,157 +510,37 @@ button.secondary:hover {
     border: 1px solid #d0d7de;
     border-radius: 6px;
     background: #ffffff;
-    position: relative;
     width: 100%;
-    --table-cell-padding: 8px 12px;
-    --table-border-color: #d0d7de;
-    --table-border-width: 1px;
-    --table-header-bg: #f5f5f5;
-    --table-header-color: #000000;
-    --table-row-hover: #f6f8fa;
-    --table-text-align: left;
-    --table-vertical-align: middle;
-    --table-text-wrap: normal;
-    --table-font-size: 14px;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    /* Default global table variables to ensure consistency across sections */
+    --table-cell-padding: var(--table-cell-padding, 8px 12px);
+    --table-border-color: var(--table-border-color, #d0d7de);
+    --table-border-width: var(--table-border-width, 1px);
+    --table-header-bg: var(--table-header-bg, #f5f5f5);
+    --table-header-color: var(--table-header-color, #000000);
+    --table-row-hover: var(--table-row-hover, #f6f8fa);
+    --table-text-align: var(--table-text-align, left);
+    --table-vertical-align: var(--table-vertical-align, middle);
+    --table-text-wrap: var(--table-text-wrap, normal);
+    --table-font-size: var(--table-font-size, 14px);
 }
 
 .table-controls {
     display: flex;
-    gap: 6px;
-    margin-left: auto;
-}
-
-/* Global table controls at top of report */
-.global-table-controls {
-    background: #f6f8fa;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 12px;
-    margin-bottom: 16px;
-    display: none; /* Hidden by default */
-}
-
-.global-table-controls.active {
-    display: block;
-}
-
-.global-table-controls h3 {
-    margin: 0 0 16px 0;
-    font-size: 14px;
-    font-weight: 700;
-    color: #000000;
-}
-
-.global-settings-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
-}
-
-.global-setting-group {
-    background: #ffffff;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-}
-
-.global-setting-group h4 {
-    margin: 0 0 8px 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: #1f2937;
-    border-bottom: 1px solid #e5e7eb;
-    padding-bottom: 4px;
-}
-
-.global-setting-row {
-    display: flex;
-    align-items: center;
     gap: 8px;
-    margin-bottom: 8px;
-}
-
-.global-setting-row label {
-    flex: 1;
-    font-size: 12px;
-    font-weight: 500;
-    margin-bottom: 0;
-    min-width: 70px;
-}
-
-.global-setting-row select {
-    flex: 1;
-    padding: 4px 6px;
-    border: 1px solid #d0d7de;
-    border-radius: 4px;
-    font-size: 12px;
-}
-
-.global-color-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-    flex-wrap: wrap;
-}
-
-.color-group {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}
-
-.color-group label {
-    font-size: 11px;
-    font-weight: 500;
-    margin-bottom: 0;
-    text-align: center;
-}
-
-.color-input-small {
-    width: 32px !important;
-    height: 32px !important;
-    padding: 2px !important;
-    border-radius: 4px;
-    cursor: pointer;
-    border: 1px solid #d0d7de;
-}
-
-@media (max-width: 768px) {
-    .global-settings-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .global-color-row {
-        justify-content: space-around;
-    }
-    
-    .template-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .compact-controls {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    
-    .compact-buttons {
-        justify-content: space-between;
-    }
-    
-    .template-manager-content {
-        width: 95vw;
-        margin: 2% auto;
-    }
+    padding: 8px;
+    background: #f9f9f9;
+    border-bottom: 1px solid #d0d7de;
+    z-index: 5;
 }
 
 /* Table customization panel */
 .table-customization-panel {
     position: fixed;
     top: 0;
-    right: -350px;
+    right: -360px;
     width: 340px;
     height: 100vh;
     background: #ffffff;
@@ -693,44 +611,66 @@ button.secondary:hover {
 
 .panel-buttons {
     display: flex;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 20px;
     padding-top: 16px;
     border-top: 1px solid #d0d7de;
+    justify-content: space-evenly;
+    align-items: center;
 }
 
-.panel-buttons button {
-    padding: 8px;
-    font-size: 14px;
-    margin: 0;
-    min-width: 36px;
-    height: 36px;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+.panel-buttons .icon-btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 10px 12px;
+    border-radius: 8px;
     background: #ffffff;
     border: 1px solid #d0d7de;
     color: #24292e;
-    cursor: pointer;
-    transition: all 0.15s;
+    transition: all 0.15s ease;
+    font-size: 13px;
 }
 
-.panel-buttons button:hover {
-    background: #f6f8fa;
-    border-color: #8c959f;
-    transform: translateY(-1px);
-}
-
-.panel-buttons button.primary {
+.panel-buttons .icon-btn.primary {
     background: #007cba;
     color: white;
     border-color: #007cba;
 }
 
-.panel-buttons button.primary:hover {
+.panel-buttons .icon-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.panel-buttons .icon-btn.primary:hover {
     background: #005a87;
     border-color: #005a87;
+}
+
+.panel-buttons .icon-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.panel-buttons .icon-btn span {
+    font-weight: 500;
+}
+
+/* Material icon buttons use unified styling */
+.material-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 10px;
+    border-radius: 8px;
+}
+
+/* Settings modal buttons use unified styling */
+.settings-section button.icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 10px;
+    border-radius: 8px;
 }
 
 /* Column resize handles */
@@ -867,29 +807,21 @@ button.secondary:hover {
 }
 
 .table-controls .icon-btn {
-    background: #ffffff;
-    border: 1px solid #d0d7de;
-    min-width: 28px;
-    height: 28px;
-    padding: 4px;
-    border-radius: 4px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-}
-
-.table-controls .icon-btn:hover {
-    background: #f6f8fa;
-    border-color: #8c959f;
-    transform: translateY(-1px);
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
+    font-size: 12px;
 }
 
 
 table {
-    width: 100%;
+    width: 100% !important;
     table-layout: auto;
     border-collapse: collapse;
     font-size: var(--table-font-size, 14px);
     background: #ffffff;
     margin: 0;
+    min-width: fit-content;
 }
 
 th, td {
@@ -902,26 +834,22 @@ th, td {
     box-sizing: border-box;
     overflow: hidden;
     text-overflow: ellipsis;
+    position: relative;
 }
 
 th {
-    background: var(--table-header-bg, #f8fafc) !important;
-    color: var(--table-header-color, #1f2937) !important;
+    background: var(--table-header-bg, #f5f5f5) !important;
+    color: var(--table-header-color, #000000) !important;
     font-weight: 700;
     text-align: var(--table-text-align, left) !important;
-    border-bottom: 2px solid #e5e7eb;
+    font-family: 'Inter', sans-serif !important;
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
 tbody tr:hover {
-    background: var(--table-row-hover, #f1f5f9) !important;
-}
-
-tbody tr {
-    border-bottom: 1px solid #e5e7eb;
-}
-
-td {
-    color: #374151;
+    background: var(--table-row-hover, #f6f8fa) !important;
 }
 
 /* Ensure numeric column headers are right-aligned for better readability */
@@ -929,30 +857,91 @@ th:nth-child(n+2):not(#uniquePartTypesTable th:nth-child(5)):not(#uniquePartType
 #sheetInventoryTable th:nth-child(2), /* Dimensions should be left */
 #materialsUsedTable th:nth-child(2) /* Price should be right */
 {
-    text-align: right;
+    text-align: right !important;
+}
+
+/* Ensure corresponding data cells match header alignment */
+td:nth-child(n+2):not(#uniquePartTypesTable td:nth-child(5)):not(#uniquePartTypesTable td:nth-child(1)),
+#sheetInventoryTable td:nth-child(2),
+#materialsUsedTable td:nth-child(2)
+{
+    text-align: right !important;
 }
 
 /* Specifically align 'Total Area' in uniquePartTypesTable to the right */
 #uniquePartTypesTable th:nth-child(9) {
-    text-align: right;
+    text-align: right !important;
+}
+
+#uniquePartTypesTable td:nth-child(9) {
+    text-align: right !important;
+}
+
+/* Ensure numeric columns in all tables are consistently right-aligned */
+#uniquePartTypesTable th:nth-child(2), #uniquePartTypesTable td:nth-child(2), /* Width */
+#uniquePartTypesTable th:nth-child(3), #uniquePartTypesTable td:nth-child(3), /* Height */
+#uniquePartTypesTable th:nth-child(4), #uniquePartTypesTable td:nth-child(4), /* Thickness */
+#uniquePartTypesTable th:nth-child(8), #uniquePartTypesTable td:nth-child(8)  /* Quantity */
+{
+    text-align: right !important;
+}
+
+/* Ensure text columns remain left-aligned */
+#uniquePartTypesTable th:nth-child(1), #uniquePartTypesTable td:nth-child(1), /* Name */
+#uniquePartTypesTable th:nth-child(5), #uniquePartTypesTable td:nth-child(5), /* Material */
+#uniquePartTypesTable th:nth-child(6), #uniquePartTypesTable td:nth-child(6), /* Grain */
+#uniquePartTypesTable th:nth-child(7), #uniquePartTypesTable td:nth-child(7)  /* Edge Banding */
+{
+    text-align: left !important;
 }
 
 /* Explicitly left align headers that are textual and might be affected by nth-child rules */
-#uniquePartTypesTable th:nth-child(1), /* Name */
-#uniquePartTypesTable th:nth-child(5), /* Material */
-#uniquePartTypesTable th:nth-child(6), /* Grain */
-#uniquePartTypesTable th:nth-child(7), /* Edge Banding */
-#partsTable th:nth-child(1), /* ID */
-#partsTable th:nth-child(2), /* Name */
-#partsTable th:nth-child(3), /* Dimensions */
-#partsTable th:nth-child(4), /* Material */
-#partsTable th:nth-child(5), /* Grain */
-#partsTable th:nth-child(6), /* Edge Banding */
-#materialsUsedTable th:nth-child(1), /* Material */
-#sheetInventoryTable th:nth-child(1), /* Material */
-#sheetInventoryTable th:nth-child(2) /* Dimensions (now descriptive string) */
+#uniquePartTypesTable th:nth-child(1), #uniquePartTypesTable td:nth-child(1), /* Name */
+#uniquePartTypesTable th:nth-child(5), #uniquePartTypesTable td:nth-child(5), /* Material */
+#uniquePartTypesTable th:nth-child(6), #uniquePartTypesTable td:nth-child(6), /* Grain */
+#uniquePartTypesTable th:nth-child(7), #uniquePartTypesTable td:nth-child(7), /* Edge Banding */
+#partsTable th:nth-child(1), #partsTable td:nth-child(1), /* ID */
+#partsTable th:nth-child(2), #partsTable td:nth-child(2), /* Name */
+#partsTable th:nth-child(3), #partsTable td:nth-child(3), /* Dimensions */
+#partsTable th:nth-child(4), #partsTable td:nth-child(4), /* Material */
+#partsTable th:nth-child(5), #partsTable td:nth-child(5), /* Grain */
+#partsTable th:nth-child(6), #partsTable td:nth-child(6), /* Edge Banding */
+#materialsUsedTable th:nth-child(1), #materialsUsedTable td:nth-child(1), /* Material */
+#sheetInventoryTable th:nth-child(1), #sheetInventoryTable td:nth-child(1), /* Material */
+#sheetInventoryTable th:nth-child(2), #sheetInventoryTable td:nth-child(2) /* Dimensions (now descriptive string) */
 {
-    text-align: left;
+    text-align: left !important;
+}
+
+/* Ensure all numeric/currency columns are right-aligned */
+#sheetInventoryTable th:nth-child(3), #sheetInventoryTable td:nth-child(3), /* Count */
+#sheetInventoryTable th:nth-child(4), #sheetInventoryTable td:nth-child(4), /* Total Area */
+#sheetInventoryTable th:nth-child(5), #sheetInventoryTable td:nth-child(5), /* Price/Sheet */
+#sheetInventoryTable th:nth-child(6), #sheetInventoryTable td:nth-child(6), /* Total Cost */
+#partsTable th:nth-child(7), #partsTable td:nth-child(7), /* Board# */
+#partsTable th:nth-child(8), #partsTable td:nth-child(8), /* Cost */
+#summaryTable th:nth-child(2), #summaryTable td:nth-child(2) /* Values */
+{
+    text-align: right !important;
+}
+
+/* Explicit 2-column width proportions for simple summary tables */
+#materialsUsedTable th:nth-child(1),
+#materialsUsedTable td:nth-child(1) {
+    width: 70%;
+}
+#materialsUsedTable th:nth-child(2),
+#materialsUsedTable td:nth-child(2) {
+    width: 30%;
+}
+
+#summaryTable th:nth-child(1),
+#summaryTable td:nth-child(1) {
+    width: 65%;
+}
+#summaryTable th:nth-child(2),
+#summaryTable td:nth-child(2) {
+    width: 35%;
 }
 
 
@@ -1014,7 +1003,8 @@ tbody tr:hover {
 .container {
     display: flex;
     flex: 1;
-    overflow: hidden;
+    overflow-y: auto; /* Enable cohesive scrolling for the entire container */
+    overflow-x: hidden;
 }
 
 .diagrams-container {
@@ -1023,7 +1013,7 @@ tbody tr:hover {
     padding: 16px;
     background: #ffffff;
     border-right: 1px solid #d0d7de;
-    overflow-y: auto;
+    overflow-y: visible; /* Changed from auto to visible for cohesive scrolling */
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
@@ -1035,9 +1025,10 @@ tbody tr:hover {
     min-width: 400px;
     padding: 16px;
     background: #ffffff;
-    overflow-y: auto;
+    overflow-y: visible; /* Changed from auto to visible for cohesive scrolling */
     overflow-x: hidden;
     min-width: 0;
+    width: 100%; /* Take full width when diagrams are hidden */
 }
 
 #resizer {
@@ -1100,16 +1091,23 @@ tbody tr:hover {
     position: relative; /* For absolute positioning of markdown button */
 }
 
+/* Ensure parts-preview tables fill the card: no trailing gap after last column */
+.parts-card table {
+    width: 100% !important;
+    border-collapse: collapse;
+}
+
 .parts-card-title {
     background: #f5f5f5;
     padding: 8px 12px;
-    font-weight: 900;
+    font-weight: 700;
     font-size: 14px;
     border-bottom: 1px solid #d0d7de;
     color: #000000;
-    display: flex; /* Allow title and button to be on same line */
+    display: flex;
     justify-content: space-between;
     align-items: center;
+    font-family: 'Inter', sans-serif !important;
 }
 
 .parts-card-title .icon-btn {
@@ -1339,253 +1337,72 @@ select:focus {
     box-shadow: 0 0 0 3px rgba(36, 41, 46, 0.1);
 }
 
-/* Template Management Styles */
-.template-management {
-    background: #ffffff;
+/* Cut sequence styling */
+.cut-sequence-board {
+    margin-bottom: 24px;
+    padding: 16px;
     border: 1px solid #d0d7de;
     border-radius: 6px;
-    padding: 12px;
-    margin-bottom: 16px;
+    background: #f8fafc;
 }
 
-.template-management h4 {
+.cut-sequence-board h4 {
     margin: 0 0 8px 0;
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 600;
-    color: #24292e;
-    border-bottom: 1px solid #e1e4e8;
-    padding-bottom: 4px;
+    color: #000000;
+    font-family: 'Inter', sans-serif !important;
 }
 
-.template-controls {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 8px;
-    align-items: center;
-}
-
-.template-controls select {
-    flex: 1;
-    padding: 4px 6px;
-    border: 1px solid #d0d7de;
-    border-radius: 4px;
-    font-size: 12px;
-    max-width: 120px;
-}
-
-.template-controls button {
-    padding: 4px 8px;
-    font-size: 11px;
-    min-width: 45px;
-    max-width: 60px;
-}
-
-.template-section {
-    background: #f6f8fa;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 12px;
-    margin-bottom: 16px;
-}
-
-.template-section h4 {
-    margin: 0 0 8px 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: #24292e;
-}
-
-/* Template Manager Modal */
-.template-manager-content {
-    width: 800px;
-    max-width: 90vw;
-    max-height: 80vh;
-    overflow-y: auto;
-}
-
-.template-categories {
-    margin: 16px 0;
-}
-
-.category-tabs {
-    display: flex;
-    border-bottom: 1px solid #d0d7de;
-    margin-bottom: 16px;
-}
-
-.category-tab {
-    padding: 8px 16px;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    font-size: 14px;
-    margin: 0;
-    color: #656d76;
-    transition: all 0.15s;
-}
-
-.category-tab.active {
-    border-bottom-color: #007cba;
-    color: #007cba;
-    font-weight: 600;
-}
-
-.category-tab:hover {
-    background: #f6f8fa;
-    color: #24292e;
-}
-
-.template-category {
-    display: none;
-}
-
-.template-category.active {
-    display: block;
-}
-
-.template-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
-    margin-top: 16px;
-}
-
-.template-card {
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 12px;
-    background: #ffffff;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.template-card:hover {
-    border-color: #007cba;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    transform: translateY(-1px);
-}
-
-.template-card.selected {
-    border-color: #007cba;
-    background: #f0f8ff;
-}
-
-.template-card h5 {
-    margin: 0 0 4px 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: #24292e;
-}
-
-.template-card p {
-    margin: 0 0 8px 0;
-    font-size: 12px;
-    color: #656d76;
-    line-height: 1.3;
-}
-
-.template-preview {
-    background: #f6f8fa;
-    border-radius: 3px;
-    padding: 4px;
-    font-size: 10px;
-    color: #656d76;
-    margin-bottom: 8px;
-}
-
-.template-actions-card {
-    display: flex;
-    gap: 4px;
-    justify-content: space-between;
-}
-
-.template-actions-card button {
-    padding: 3px 6px;
-    font-size: 10px;
-    margin: 0;
-    min-width: 35px;
-    max-width: 50px;
-    border-radius: 3px;
-}
-
-.template-actions {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
-}
-
-.template-actions button {
-    padding: 4px 8px;
-    font-size: 11px;
-    margin: 0;
-    min-width: 50px;
-    max-width: 70px;
-}
-
-.template-manager-buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid #d0d7de;
-}
-
-.template-manager-buttons button {
-    padding: 6px 12px;
-    margin: 0;
-    min-width: 60px;
-    max-width: 80px;
-}
-
-/* Compact Controls */
-.compact-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.compact-select {
-    flex: 1;
-    padding: 4px 6px;
-    border: 1px solid #d0d7de;
-    border-radius: 4px;
-    font-size: 12px;
-    min-width: 100px;
-    max-width: 140px;
-}
-
-.compact-buttons {
-    display: flex;
-    gap: 4px;
-}
-
-.icon-btn.compact {
-    min-width: 28px;
-    height: 28px;
-    padding: 6px;
-}
-
-.compact-panel-buttons {
-    display: flex;
-    gap: 6px;
+.cut-sequence-table {
+    width: 100% !important;
     margin-top: 12px;
+    table-layout: auto;
 }
 
-.btn-compact {
-    padding: 6px 10px;
-    font-size: 12px;
-    margin: 0;
-    border-radius: 4px;
-    min-width: 60px;
-    max-width: 80px;
-    background: #007cba;
-    color: white;
-    border: 1px solid #007cba;
+/* Ensure cut sequence container does not isolate tables from global variables */
+.cut-sequence-board,
+.cut-sequence-board .table-with-controls,
+.cut-sequence-board .table-wrapper {
+    width: 100%;
+    max-width: 100%;
 }
 
-.btn-compact:hover {
-    background: #005a87;
-    border-color: #005a87;
+/* Default alignment improvements for cut sequence columns */
+.cut-sequence-table th,
+.cut-sequence-table td {
+    text-align: left;
+}
+.cut-sequence-table th:nth-child(1),
+.cut-sequence-table td:nth-child(1) {
+    width: 10%;
+    text-align: right; /* step numbers to the right */
+}
+.cut-sequence-table th:nth-child(2),
+.cut-sequence-table td:nth-child(2) {
+    width: 50%;
+    text-align: left; /* operation name/ID left-aligned */
+}
+.cut-sequence-table th:nth-child(3),
+.cut-sequence-table td:nth-child(3) {
+    width: 40%;
+    text-align: right; /* measurements to the right */
+}
+.cut-sequence-table th:last-child,
+.cut-sequence-table td:last-child {
+    text-align: right; /* measurements to the right */
+}
+
+.cut-sequence-table th {
+    background: #ffffff;
+    font-weight: 600;
+}
+
+.cut-sequence-table td:first-child {
+    font-weight: 600;
+    color: #007cba;
+}
+
+.cut-sequence-table td:nth-child(2) {
+    font-weight: 500;
 }

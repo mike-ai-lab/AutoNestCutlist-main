@@ -25,30 +25,46 @@ module AutoNestCut
       # Initialize definition_counts here so it's accessible throughout this method
       definition_counts = Hash.new(0) # <-- CRITICAL FIX: Initialize here
 
-      # Build hierarchy tree first (simplified version for now)
-      # Building hierarchy can involve creating Part objects to get material data
-      @hierarchy_tree = @selected_entities.map { |entity| build_simple_tree(entity, 0) }.compact
-
-
-      # AGGRESSIVE RECURSIVE SEARCH through ALL levels with batching
+      # AGGRESSIVE RECURSIVE SEARCH through ALL levels
       @selected_entities.each_with_index do |entity, index|
         if @progress_callback
-          progress = 30 + (index.to_f / total_entities * 50).round(1)
+          progress = 10 + (index.to_f / total_entities * 70).round(1)
           @progress_callback.call("Analyzing components... #{index + 1}/#{total_entities}", progress)
         end
         
-        deep_recursive_search(entity, definition_counts, Geom::Transformation.new) # Pass the now-accessible definition_counts
-        
-        # Micro-sleep every 5 entities for responsiveness
-        sleep(0.002) if index % 5 == 0
+        deep_recursive_search(entity, definition_counts, Geom::Transformation.new)
+      end
+      
+      # Build hierarchy tree AFTER analysis (faster)
+      @hierarchy_tree = @selected_entities.map { |entity| build_simple_tree(entity, 0) }.compact
+
+      # Convert original_components to final format in batch
+      @original_components.map! do |comp_data|
+        part_temp = AutoNestCut::Part.new(comp_data[:entity])
+        {
+          name: comp_data[:entity].definition.name,
+          entity_id: comp_data[:entity].entityID,
+          definition_id: comp_data[:entity].definition.entityID,
+          width: part_temp.width.round(2),
+          height: part_temp.height.round(2),
+          depth: part_temp.thickness.round(2),
+          position: {
+            x: (comp_data[:transform].origin.x * 25.4).round(2),
+            y: (comp_data[:transform].origin.y * 25.4).round(2),
+            z: (comp_data[:transform].origin.z * 25.4).round(2)
+          },
+          material: part_temp.material
+        }
       end
 
       part_types_by_material = {}
-      definition_count = definition_counts.length # This will now be correctly accessed
+      definition_count = definition_counts.length
       processed_definitions = 0
 
       # Process only sheet goods and batch create parts
       definition_counts.each do |definition, total_count_for_type|
+        next unless Util.is_sheet_good?(definition.bounds)
+        
         processed_definitions += 1
         
         if @progress_callback
@@ -56,18 +72,10 @@ module AutoNestCut
           @progress_callback.call("Creating part types... #{processed_definitions}/#{definition_count}", progress)
         end
         
-        # Pass definition to Part constructor. Part is now responsible for determining its material.
-        # Ensure Part is initialized with a ComponentDefinition for this step
-        part_type = AutoNestCut::Part.new(definition) 
-        
-        if Util.is_sheet_good?(definition.bounds)
-          material_name = part_type.material # Get the material name from the created Part object
-          part_types_by_material[material_name] ||= []
-          part_types_by_material[material_name] << { part_type: part_type, total_quantity: total_count_for_type }
-        end
-        
-        # Micro-sleep every few definitions
-        sleep(0.001) if processed_definitions % 3 == 0
+        part_type = AutoNestCut::Part.new(definition)
+        material_name = part_type.material
+        part_types_by_material[material_name] ||= []
+        part_types_by_material[material_name] << { part_type: part_type, total_quantity: total_count_for_type }
       end
 
       part_types_by_material
@@ -85,42 +93,25 @@ module AutoNestCut
 
     # AGGRESSIVE DEEP RECURSIVE SEARCH - Goes through ALL nesting levels
     def deep_recursive_search(entity, definition_counts, transformation = Geom::Transformation.new)
-      # For component instances, ensure we process its definition entities
       if entity.is_a?(Sketchup::ComponentInstance)
-        # Count instances
-        definition_counts[entity.definition] ||= 0
-        definition_counts[entity.definition] += 1
+        definition = entity.definition
+        definition_counts[definition] ||= 0
+        definition_counts[definition] += 1
         
-        # Collect original components (only for sheet goods)
-        bounds = entity.definition.bounds
-        if Util.is_sheet_good?(bounds)
+        # Only collect original components for sheet goods (defer Part creation)
+        if Util.is_sheet_good?(definition.bounds)
           combined_transform = transformation * entity.transformation
-          
-          # Use Part class to get consistent dimensions and material
-          part_temp = AutoNestCut::Part.new(entity) # Pass the instance so instance material is checked first
-          
           @original_components << {
-            name: entity.definition.name,
-            entity_id: entity.entityID,
-            definition_id: entity.definition.entityID,
-            width: part_temp.width.round(2), # Use Part object's dimensions
-            height: part_temp.height.round(2), 
-            depth: part_temp.thickness.round(2), # Changed to thickness
-            position: {
-              x: (combined_transform.origin.x * 25.4).round(2), # SketchUp reports in inches, convert to mm for UI
-              y: (combined_transform.origin.y * 25.4).round(2),
-              z: (combined_transform.origin.z * 25.4).round(2)
-            },
-            material: part_temp.material # Use Part object's material
+            entity: entity,
+            transform: combined_transform
           }
         end
         
-        # SEARCH INSIDE COMPONENT DEFINITION (its entities)
+        # SEARCH INSIDE COMPONENT DEFINITION
         component_transform = transformation * entity.transformation
-        entity.definition.entities.each { |child| deep_recursive_search(child, definition_counts, component_transform) }
+        definition.entities.each { |child| deep_recursive_search(child, definition_counts, component_transform) }
         
       elsif entity.is_a?(Sketchup::Group)
-        # SEARCH INSIDE GROUP
         group_transform = transformation * entity.transformation
         entity.entities.each { |child| deep_recursive_search(child, definition_counts, group_transform) }
       end

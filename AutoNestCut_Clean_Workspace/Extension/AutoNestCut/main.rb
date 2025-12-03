@@ -285,10 +285,6 @@ module AutoNestCut
       # Call the renamed primary function
       autonest_menu.add_item('Generate Cut List') { run_extension_feature }
       autonest_menu.add_separator
-      autonest_menu.add_item('Facade Materials Calculator') { AutoNestCut.show_facade_calculator }
-      autonest_menu.add_separator
-      autonest_menu.add_item('Scheduled Exports') { AutoNestCut.show_scheduler }
-      autonest_menu.add_separator
       autonest_menu.add_item('Documentation - How to...') { AutoNestCut.show_documentation }
 
       # Add license menu if licensing system is available
@@ -325,19 +321,7 @@ module AutoNestCut
     end
   end
 
-  # Start background scheduler timer
-  def self.start_scheduler_timer
-    return if defined?(@@scheduler_timer)
-    
-    @@scheduler_timer = UI.start_timer(300, true) do # Check every 5 minutes
-      begin
-        Scheduler.check_due_tasks
-      rescue => e
-        puts "Scheduler error: #{e.message}"
-      end
-    end
-    puts "✅ Scheduler timer started"
-  end
+  # Scheduler timer removed - feature was non-functional
 
   # Helper methods for facade calculator
   def self.get_surface_types_summary(surfaces)
@@ -389,7 +373,6 @@ module AutoNestCut
     
     unless defined?(AutoNestCutPowerLoader)
       setup_ui
-      start_scheduler_timer
       
       if defined?(AutoNestCut::LicenseManager) && defined?(AutoNestCut::TrialManager)
         unless AutoNestCut::LicenseManager.has_valid_license?

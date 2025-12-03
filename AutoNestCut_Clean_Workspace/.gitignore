@@ -1,0 +1,72 @@
+# Binaries and executables
+*.exe
+*.dll
+*.so
+*.dylib
+*.rbz
+
+# Large media files
+*.pdf
+*.JPG
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.mp4
+*.avi
+*.mov
+*.skp
+
+# Logs
+*.log
+
+# Temporary files
+temp/
+temp_files/
+*.tmp
+*.temp
+
+# Build outputs
+build/
+dist/
+out/
+
+# Node modules
+node_modules/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Ruby gems
+vendor/
+.bundle/
+
+# Backup files
+*_backup/
+*.bak
+*.backup
+
+# Test files
+test_*/
+*_test/
+
+# Large directories
+rgloader/
+safe_backup/
+Served/
+Users/
+media/
+
+# Specific large files
+*.zip
+*.rar
+*.7z
+*.tar.gz

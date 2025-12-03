@@ -105,6 +105,13 @@ function receiveInitialData(data) {
     displayPartsPreview();
     updateUnitLabels();
     
+    // Auto-display parts preview on extension load (no manual "Refresh selection" click)
+    setTimeout(() => {
+        if (typeof displayPartsPreview === 'function') {
+            displayPartsPreview();
+        }
+    }, 100);
+    
     // Update report if it exists
     if (window.currentReportData || window.g_reportData) {
         if (window.renderReport) window.renderReport();
@@ -197,12 +204,25 @@ function formatPrice(price, currency) {
 function populateSettings() {
     const kerfInput = document.getElementById('kerf_width');
     const rotationInput = document.getElementById('allow_rotation');
+    const projectNameInput = document.getElementById('project_name');
+    const clientNameInput = document.getElementById('client_name');
     
     if (kerfInput) {
         kerfInput.value = formatDimension(currentSettings.kerf_width || 3.0);
     }
     if (rotationInput) {
         rotationInput.checked = currentSettings.allow_rotation !== false;
+    }
+    if (projectNameInput) {
+        projectNameInput.value = currentSettings.project_name || '';
+    }
+    if (clientNameInput) {
+        clientNameInput.value = currentSettings.client_name || '';
+    }
+    
+    const preparedByInput = document.getElementById('prepared_by');
+    if (preparedByInput) {
+        preparedByInput.value = currentSettings.prepared_by || '';
     }
     
     // Set global settings controls with proper checks
@@ -369,21 +389,21 @@ function displayPartsPreview() {
         const parts = partsData[material] || [];
         const card = document.createElement('div');
         card.className = 'parts-card';
-        const titleContainer = document.createElement('div'); // This div is the container for title + button
-        titleContainer.className = 'parts-card-title'; // Apply parts-card-title style to this container
+        const titleContainer = document.createElement('div');
+        titleContainer.className = 'parts-card-title';
         
-        const titleText = document.createElement('span'); // Span for the actual text
+        const titleText = document.createElement('span');
         titleText.textContent = `${material} (${parts.length} parts)`;
         
         const copyBtn = document.createElement('button');
-        copyBtn.className = 'icon-btn'; // Now an icon-only button
-        copyBtn.title = "Copy Markdown"; // Tooltip for the icon
+        copyBtn.className = 'icon-btn';
+        copyBtn.title = "Copy Markdown";
         copyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
         copyBtn.onclick = () => copyPartsPreview(material, copyBtn);
         
         titleContainer.appendChild(titleText);
         titleContainer.appendChild(copyBtn);
-        card.appendChild(titleContainer); // Append the entire title container to the card
+        card.appendChild(titleContainer);
 
         if (parts.length === 0) {
             const empty = document.createElement('div');
@@ -394,8 +414,7 @@ function displayPartsPreview() {
             const table = document.createElement('table');
             table.className = 'parts-preview-table';
             table.id = `parts-preview-${material.replace(/[^a-zA-Z0-9]/g, '_')}`;
-            // Removed unit labels from headers here, as `formatDimension` returns unit-less values
-            table.innerHTML = `<thead><tr><th>Name</th><th>W</th><th>H</th><th>T</th><th>Qty</th></tr></thead>`;
+            table.innerHTML = `<thead><tr><th>Name</th><th>W (${unitLabel})</th><th>H (${unitLabel})</th><th>T (${unitLabel})</th><th>Qty</th></tr></thead>`;
             const tbody = document.createElement('tbody');
             let totalQuantity = 0;
             parts.forEach(part => {
@@ -415,7 +434,6 @@ function displayPartsPreview() {
                 `;
                 tbody.appendChild(tr);
             });
-            // Add total row
             const totalRow = document.createElement('tr');
             totalRow.className = 'total-row';
             totalRow.innerHTML = `
@@ -443,11 +461,17 @@ function processNesting() {
     const kerfInput = document.getElementById('kerf_width');
     currentSettings.kerf_width = convertToMM(parseFloat(kerfInput.value));
     currentSettings.allow_rotation = document.getElementById('allow_rotation').checked;
+    currentSettings.project_name = document.getElementById('project_name').value || 'Untitled Project';
+    currentSettings.client_name = document.getElementById('client_name').value || '';
+    currentSettings.prepared_by = document.getElementById('prepared_by').value || '';
     
     // Convert stock_materials to proper format for Ruby
     const convertedSettings = {
         kerf_width: currentSettings.kerf_width,
         allow_rotation: currentSettings.allow_rotation,
+        project_name: currentSettings.project_name,
+        client_name: currentSettings.client_name,
+        prepared_by: currentSettings.prepared_by,
         default_currency: defaultCurrency,
         units: currentUnits,
         precision: currentPrecision,
@@ -540,9 +564,31 @@ function callRuby(method, args) {
     if (typeof sketchup === 'object' && sketchup[method]) {
         sketchup[method](args);
     } else {
-        // Debug logging removed for production, but can be re-enabled for dev
         console.warn(`Ruby method '${method}' not found or sketchup object not available.`);
     }
+}
+
+function showError(message) {
+    const modal = document.createElement('div');
+    modal.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; display: flex; align-items: center; justify-content: center;`;
+    
+    const dialog = document.createElement('div');
+    dialog.style.cssText = `background: white; padding: 20px; border-radius: 8px; max-width: 500px; width: 90%; box-shadow: 0 4px 20px rgba(0,0,0,0.3);`;
+    
+    dialog.innerHTML = `
+        <h3 style="margin: 0 0 15px 0; color: #d73a49; font-size: 18px;">⚠️ Component Dimension Error</h3>
+        <p style="margin: 0 0 20px 0; line-height: 1.5; white-space: pre-line;">${message}</p>
+        <div style="text-align: right;">
+            <button onclick="this.closest('[style*=\"position: fixed\"]').remove()" style="background: #0366d6; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">OK</button>
+        </div>
+    `;
+    
+    modal.appendChild(dialog);
+    document.body.appendChild(modal);
+    
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.remove();
+    });
 }
 
 // Resizer functionality
@@ -782,8 +828,6 @@ function copyPartsPreview(material, button) {
 
 // Initialize when page loads
 window.addEventListener('load', function() {
-    // Initial calls for settings, these values will be overwritten by Ruby's receiveInitialData
-    // but ensure defaults are set before Ruby responds.
     currentUnits = 'mm';
     currentPrecision = 1;
     currentAreaUnits = 'm2';
@@ -792,7 +836,6 @@ window.addEventListener('load', function() {
     callRuby('ready');
     setTimeout(initResizer, 100);
 
-    // Initial state for 'show only used' filter button
     const foldToggleBtn = document.getElementById('foldToggle');
     if (foldToggleBtn) {
         if (showOnlyUsed) {
@@ -809,3 +852,5 @@ window.addEventListener('load', function() {
         }
     }
 });
+
+window.showError = showError;

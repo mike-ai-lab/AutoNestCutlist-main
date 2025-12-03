@@ -1,0 +1,8 @@
+{
+  "name": "ConstructOS: BOQ & Tracker",
+  "description": "An advanced construction management dashboard combining BOQ validation analysis and project lifecycle tracking.",
+  "requestFramePermissions": [
+      "camera",
+      "microphone"
+  ]
+}

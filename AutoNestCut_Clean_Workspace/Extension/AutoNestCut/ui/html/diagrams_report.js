@@ -90,12 +90,19 @@ function formatNumber(value, precision) {
     return value.toFixed(actualPrecision);
 }
 
+// HTML escaping function to prevent XSS vulnerabilities
+function escapeHtml(text) {
+    if (typeof text !== 'string') {
+        return String(text || '');
+    }
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 function callRuby(method, args) {
     if (typeof sketchup === 'object' && sketchup[method]) {
-        console.log(`Calling Ruby method: ${method} with args:`, args);
         sketchup[method](args);
-    } else {
-        console.warn(`Ruby method '${method}' not found or sketchup object not available.`);
     }
 }
 
@@ -106,7 +113,6 @@ let currentHighlightedCanvas = null;
 
 
 function receiveData(data) {
-    console.log('receiveData called with data:', data);
     g_boardsData = data.diagrams;
     g_reportData = data.report;
     window.originalComponents = data.original_components || [];
@@ -122,6 +128,13 @@ function receiveData(data) {
 
     renderDiagrams();
     renderReport();
+    
+    // Auto-validate exports after rendering
+    setTimeout(() => {
+        if (typeof validateExports === 'function') {
+            validateExports();
+        }
+    }, 500);
 }
 
 function convertDimension(value, fromUnit, toUnit) {
@@ -131,30 +144,23 @@ function convertDimension(value, fromUnit, toUnit) {
 }
 
 function renderDiagrams() {
-    console.log('renderDiagrams called, g_boardsData:', g_boardsData);
-    
     const container = document.getElementById('diagramsContainer');
     if (!container) {
-        console.error('diagramsContainer element not found');
         return;
     }
     
     container.innerHTML = '';
 
     if (!g_boardsData || g_boardsData.length === 0) {
-        console.log('No boards data available');
         container.innerHTML = '<p>No cutting diagrams to display. Please generate a cut list first.</p>';
         return;
     }
-    
-    console.log('Rendering', g_boardsData.length, 'diagrams');
 
     // Use report-specific units and precision
     const reportUnits = window.currentUnits || 'mm';
     const reportPrecision = window.currentPrecision ?? 1; 
 
     g_boardsData.forEach((board, boardIndex) => {
-        console.log('Rendering board', boardIndex, ':', board);
         const card = document.createElement('div');
         card.className = 'diagram-card';
 
@@ -221,13 +227,11 @@ function renderDiagrams() {
             ctx.restore();
 
             const parts = board.parts || [];
-            console.log('Board', boardIndex, 'has', parts.length, 'parts');
             canvas.boardIndex = boardIndex;
             canvas.boardData = board;
             canvas.partData = [];
             
             parts.forEach((part, partIndex) => {
-                console.log('Rendering part', partIndex, ':', part);
                 // Ensure part dimensions and positions are valid numbers
                 const partPosX = parseFloat(part.x) || 0;
                 const partPosY = parseFloat(part.y) || 0;
@@ -246,25 +250,31 @@ function renderDiagrams() {
                 ctx.lineWidth = 0.5;
                 ctx.strokeRect(partX, partY, partWidth, partHeight);
                 
-                // Draw edge banding indicators
-                if (part.edge_banding && part.edge_banding !== 'None') {
-                    ctx.strokeStyle = '#ff6b35';
-                    ctx.lineWidth = 3;
+                // Draw edge banding indicators - use professional blue/gray instead of red
+                const edgeBanding = part.edge_banding;
+                if (edgeBanding && edgeBanding !== 'None' && edgeBanding !== '' && edgeBanding !== null) {
+                    ctx.strokeStyle = '#0ea5e9'; // Professional blue for edge banding
+                    ctx.lineWidth = 3; // Slightly thicker line for visibility
                     
-                    if (part.edge_banding.includes('All') || part.edge_banding === '4 edges') {
+                    const bandingStr = typeof edgeBanding === 'string' ? edgeBanding : (edgeBanding.type || 'None');
+                    
+                    if (bandingStr.includes('All') || bandingStr === '4 edges' || bandingStr.includes('4')) {
                         ctx.strokeRect(partX, partY, partWidth, partHeight);
-                    } else if (part.edge_banding.includes('2 edges')) {
+                    } else if (bandingStr.includes('2 edges') || bandingStr.includes('2')) {
                         ctx.beginPath();
                         ctx.moveTo(partX, partY);
                         ctx.lineTo(partX + partWidth, partY);
                         ctx.moveTo(partX, partY + partHeight);
                         ctx.lineTo(partX + partWidth, partY + partHeight);
                         ctx.stroke();
-                    } else if (part.edge_banding.includes('1 edge')) {
+                    } else if (bandingStr.includes('1 edge') || bandingStr.includes('1')) {
                         ctx.beginPath();
                         ctx.moveTo(partX, partY);
                         ctx.lineTo(partX + partWidth, partY);
                         ctx.stroke();
+                    } else {
+                        // Default: draw all edges if edge banding is present but format unknown
+                        ctx.strokeRect(partX, partY, partWidth, partHeight);
                     }
                 }
                 
@@ -339,29 +349,21 @@ function renderDiagrams() {
         });
         resizeObserver.observe(card);
     });
-    
-    console.log('Finished rendering diagrams');
 }
 
 function renderReport() {
-    console.log('renderReport called, g_reportData:', g_reportData);
-    
     if (!g_reportData) {
-        console.error('No report data available');
         return;
     }
     
     // Validate report data structure
     if (!g_reportData.summary) {
-        console.error('Report data missing summary section');
         const container = document.getElementById('reportContainer');
         if (container) {
             container.innerHTML = '<div style="color: red; padding: 20px; text-align: center;"><h3>Invalid Report Data</h3><p>The report data is incomplete. Please try generating the cut list again.</p></div>';
         }
         return;
     }
-
-    console.log('Report summary:', g_reportData.summary);
     // Use globals from app.js
     const currency = g_reportData.summary.currency || window.defaultCurrency || 'USD';
     const reportUnits = window.currentUnits || 'mm';
@@ -372,54 +374,68 @@ function renderReport() {
 
     const summaryTable = document.getElementById('summaryTable');
     if (summaryTable) {
-        console.log('Rendering summary table');
-        summaryTable.innerHTML = `
-            <tr><th>Metric</th><th>Value</th></tr>
+        let summaryHTML = `
+            <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+            <tbody>`;
+        
+        // Add project details if available (with HTML escaping)
+        if (g_reportData.summary.project_name && g_reportData.summary.project_name !== 'Untitled Project') {
+            summaryHTML += `<tr><td>Project Name</td><td><strong>${escapeHtml(g_reportData.summary.project_name)}</strong></td></tr>`;
+        }
+        if (g_reportData.summary.client_name) {
+            summaryHTML += `<tr><td>Client</td><td><strong>${escapeHtml(g_reportData.summary.client_name)}</strong></td></tr>`;
+        }
+        if (g_reportData.summary.prepared_by) {
+            summaryHTML += `<tr><td>Prepared by</td><td><strong>${escapeHtml(g_reportData.summary.prepared_by)}</strong></td></tr>`;
+        }
+        
+        summaryHTML += `
             <tr><td>Total Parts Instances</td><td>${g_reportData.summary.total_parts_instances || 0}</td></tr>
             <tr><td>Total Unique Part Types</td><td>${g_reportData.summary.total_unique_part_types || 0}</td></tr>
             <tr><td>Total Boards</td><td>${g_reportData.summary.total_boards || 0}</td></tr>
             <tr><td>Overall Efficiency</td><td>${formatNumber(g_reportData.summary.overall_efficiency || 0, reportPrecision)}%</td></tr>
             <tr><td><strong>Total Project Cost</strong></td><td class="total-highlight"><strong>${currencySymbol}${formatNumber(g_reportData.summary.total_project_cost || 0, 2)}</strong></td></tr>
-        `;
-    } else {
-        console.error('summaryTable element not found');
+            </tbody>`;
+        
+        summaryTable.innerHTML = summaryHTML;
     }
 
     const materialsUsedTable = document.getElementById('materialsUsedTable');
     if (materialsUsedTable && g_reportData.unique_board_types) {
-        materialsUsedTable.innerHTML = `<tr><th>Material</th><th>Price per Sheet</th></tr>`;
+        let html = `<thead><tr><th>Material</th><th>Price per Sheet</th></tr></thead><tbody>`;
         g_reportData.unique_board_types.forEach(board_type => {
             const boardCurrency = board_type.currency || currency;
             const boardSymbol = window.currencySymbols[boardCurrency] || boardCurrency;
-            materialsUsedTable.innerHTML += `<tr><td>${board_type.material}</td><td>${boardSymbol}${formatNumber(board_type.price_per_sheet || 0, 2)}</td></tr>`;
+            html += `<tr><td>${board_type.material}</td><td>${boardSymbol}${formatNumber(board_type.price_per_sheet || 0, 2)}</td></tr>`;
         });
-    } else if (materialsUsedTable) { // If table exists but no data, clear it.
-        materialsUsedTable.innerHTML = `<tr><th>Material</th><th>Price per Sheet</th></tr><tr><td colspan="2">No materials data available.</td></tr>`;
+        html += `</tbody>`;
+        materialsUsedTable.innerHTML = html;
+    } else if (materialsUsedTable) {
+        materialsUsedTable.innerHTML = `<thead><tr><th>Material</th><th>Price per Sheet</th></tr></thead><tbody><tr><td colspan="2">No materials data available.</td></tr></tbody>`;
     }
 
 
     const uniquePartTypesTable = document.getElementById('uniquePartTypesTable');
     if (uniquePartTypesTable) {
-        console.log('Rendering unique part types table');
         // Updated header for Total Area to include unit
         let html = `<thead><tr><th>Name</th><th>W (${reportUnits})</th><th>H (${reportUnits})</th><th>Thick (${reportUnits})</th><th>Material</th><th>Grain</th><th>Edge Banding</th><th>Total Qty</th><th style="text-align:right;">Total Area (${currentAreaUnitLabel})</th></tr></thead><tbody>`;
         if (g_reportData.unique_part_types && g_reportData.unique_part_types.length > 0) {
-            console.log('Found', g_reportData.unique_part_types.length, 'unique part types');
             g_reportData.unique_part_types.forEach(part_type => {
                 const width = part_type.width / window.unitFactors[reportUnits];
                 const height = part_type.height / window.unitFactors[reportUnits];
                 const thickness = part_type.thickness / window.unitFactors[reportUnits];
                 
                 // Use the global formatNumber function
+                const edgeBandingDisplay = typeof part_type.edge_banding === 'object' && part_type.edge_banding.type ? part_type.edge_banding.type : (part_type.edge_banding || 'None');
                 html += `
                     <tr>
-                        <td title="${part_type.name}">${part_type.name}</td>
+                        <td title="${escapeHtml(part_type.name)}">${escapeHtml(part_type.name)}</td>
                         <td>${formatNumber(width, reportPrecision)}</td>
                         <td>${formatNumber(height, reportPrecision)}</td>
                         <td>${formatNumber(thickness, reportPrecision)}</td>
-                        <td title="${part_type.material}">${part_type.material}</td>
-                        <td>${part_type.grain_direction}</td>
-                        <td>${part_type.edge_banding || 'None'}</td>
+                        <td title="${escapeHtml(part_type.material)}">${escapeHtml(part_type.material)}</td>
+                        <td>${escapeHtml(part_type.grain_direction || 'Any')}</td>
+                        <td>${escapeHtml(edgeBandingDisplay)}</td>
                         <td class="total-highlight">${part_type.total_quantity}</td>
                         <td style="text-align:right;">${getAreaDisplay(part_type.total_area)}</td>
                     </tr>
@@ -428,8 +444,6 @@ function renderReport() {
         }
         html += `</tbody>`;
         uniquePartTypesTable.innerHTML = html;
-    } else {
-        console.error('uniquePartTypesTable element not found');
     }
 
     // Sheet Inventory Summary Table
@@ -450,7 +464,7 @@ function renderReport() {
             
             html += `
                 <tr>
-                    <td title="${board_type.material}">${board_type.material}</td>
+                    <td title="${escapeHtml(board_type.material)}">${escapeHtml(board_type.material)}</td>
                     <td>${dimensionsStr}</td>
                     <td class="total-highlight">${board_type.count}</td>
                     <td style="text-align:right;">${getAreaDisplay(board_type.total_area)}</td>
@@ -465,7 +479,6 @@ function renderReport() {
 
     const partsTable = document.getElementById('partsTable');
     if (partsTable) {
-        console.log('Rendering parts table');
         
         // Calculate piece costs and statistics (logic from original)
         const parts_list = g_reportData.parts_placed || g_reportData.parts || [];
@@ -504,14 +517,15 @@ function renderReport() {
             if (part.cost > avgCost * 1.2) { costLevel = 'high'; costColor = '#ff4444'; costText = 'High'; }
             else if (part.cost < avgCost * 0.8 && part.cost > 0) { costLevel = 'low'; costColor = '#44aa44'; costText = 'Low'; }
             
+            const edgeBandingDisplay = typeof part.edge_banding === 'object' && part.edge_banding.type ? part.edge_banding.type : (part.edge_banding || 'None');
             partsHtml += `
-                <tr data-part-id="${partId}" data-board-number="${part.board_number}" data-cost-level="${costLevel}">
-                    <td><button class="part-id-btn" onclick="scrollToPieceDiagram('${partId}', ${part.board_number})">${partId}</button></td>
-                    <td title="${part.name}">${part.name}</td>
+                <tr data-part-id="${escapeHtml(partId)}" data-board-number="${part.board_number}" data-cost-level="${costLevel}">
+                    <td><button class="part-id-btn" onclick="scrollToPieceDiagram('${escapeHtml(partId)}', ${part.board_number})">${escapeHtml(partId)}</button></td>
+                    <td title="${escapeHtml(part.name)}">${escapeHtml(part.name)}</td>
                     <td>${dimensionsStr}</td>
-                    <td title="${part.material}">${part.material}</td>
-                    <td>${part.grain_direction || 'Any'}</td>
-                    <td>${part.edge_banding || 'None'}</td>
+                    <td title="${escapeHtml(part.material)}">${escapeHtml(part.material)}</td>
+                    <td>${escapeHtml(part.grain_direction || 'Any')}</td>
+                    <td>${escapeHtml(edgeBandingDisplay)}</td>
                     <td>${part.board_number}</td>
                     <td>${partSymbol}${formatNumber(part.cost, 2)}</td>
                     <td><span class="cost-indicator" style="background: ${costColor}; color: white; padding: 2px 6px; border-radius: 3px; font-size: 11px;">${costText}</span></td>
@@ -531,6 +545,15 @@ function renderReport() {
         // attachPartTableClickHandlers(); // This function is empty, no need to call
     } else {
         console.error('partsTable element not found');
+    }
+    
+    // Render new sections
+    if (typeof renderCutSequences === 'function' && g_reportData.cut_sequences) {
+        renderCutSequences(g_reportData);
+    }
+
+    if (typeof renderOffcutsTable === 'function' && g_reportData.usable_offcuts) {
+        renderOffcutsTable(g_reportData);
     }
     
     console.log('Finished rendering report');
@@ -736,7 +759,7 @@ function showPartModal(part) {
         <p><strong>Area:</strong> ${formatNumber(areaInM2, 3)} m²</p>
         <p><strong>Material:</strong> ${part.material}</p>
         <p><strong>Grain Direction:</strong> ${part.grain_direction || 'Any'}</p>
-        <p><strong>Edge Banding:</strong> ${part.edge_banding || 'None'}</p>
+        <p><strong>Edge Banding:</strong> ${typeof part.edge_banding === 'string' ? part.edge_banding : (part.edge_banding?.type || 'None')}</p>
         <p><strong>Rotated:</strong> ${part.rotated ? 'Yes' : 'No'}</p>
     `;
     
@@ -805,10 +828,38 @@ function initThreeJS(part, canvas) {
     directionalLight.position.set(1, 1, 1).normalize();
     scene.add(directionalLight);
     
+    // Add grain direction visualization
+    if (part.grain_direction && part.grain_direction !== 'Any') {
+        const grainMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513, transparent: true, opacity: 0.3 });
+        
+        if (part.grain_direction === 'L' || part.grain_direction === 'length') {
+            // Vertical grain lines
+            for (let i = -w/2; i < w/2; i += 0.1) {
+                const lineGeometry = new THREE.BoxGeometry(0.01, h, 0.01);
+                const lineMesh = new THREE.Mesh(lineGeometry, grainMaterial);
+                lineMesh.position.set(i, 0, d/2 + 0.005);
+                lineMesh.position.sub(center);
+                scene.add(lineMesh);
+            }
+        } else if (part.grain_direction === 'W' || part.grain_direction === 'width') {
+            // Horizontal grain lines
+            for (let i = -h/2; i < h/2; i += 0.1) {
+                const lineGeometry = new THREE.BoxGeometry(w, 0.01, 0.01);
+                const lineMesh = new THREE.Mesh(lineGeometry, grainMaterial);
+                lineMesh.position.set(0, i, d/2 + 0.005);
+                lineMesh.position.sub(center);
+                scene.add(lineMesh);
+            }
+        }
+    }
+    
     // Add edge banding visualization
-    if (part.edge_banding && part.edge_banding !== 'None') {
-        const bandingThickness = 0.02; // A thin band
-        const bandingColor = 0xff6b35; // Orange color for banding
+    const edgeBanding = part.edge_banding;
+    const bandingStr = typeof edgeBanding === 'string' ? edgeBanding : (edgeBanding?.type || 'None');
+    
+    if (edgeBanding && bandingStr !== 'None' && bandingStr !== '' && bandingStr !== null) {
+        const bandingThickness = 0.03; // Thicker band for visibility
+        const bandingColor = 0xff0000; // Bright red for visibility
         const bandingMaterial = new THREE.MeshLambertMaterial({ color: bandingColor });
         
         // Define half dimensions for easier positioning
@@ -824,20 +875,25 @@ function initThreeJS(part, canvas) {
             scene.add(bandMesh);
         };
         
-        if (part.edge_banding.includes('All') || part.edge_banding === '4 edges') {
-            // Front & Back (along X-axis, covering HxT faces)
-            createBand(bandingThickness, h + bandingThickness, d + bandingThickness, -halfW - bandingThickness/2, 0, 0); // Left X face
-            createBand(bandingThickness, h + bandingThickness, d + bandingThickness, halfW + bandingThickness/2, 0, 0);  // Right X face
-            // Top & Bottom (along Y-axis, covering WxT faces)
-            createBand(w, bandingThickness, d + bandingThickness, 0, -halfH - bandingThickness/2, 0); // Bottom Y face
-            createBand(w, bandingThickness, d + bandingThickness, 0, halfH + bandingThickness/2, 0);  // Top Y face
-        } else if (part.edge_banding.includes('2 edges')) {
-            // Assume 2 long edges (width) - typically top and bottom faces (along X-axis)
-            createBand(w, bandingThickness, d + bandingThickness, 0, -halfH - bandingThickness/2, 0); // Bottom Y face
-            createBand(w, bandingThickness, d + bandingThickness, 0, halfH + bandingThickness/2, 0);  // Top Y face
-        } else if (part.edge_banding.includes('1 edge')) {
-            // Assume 1 long edge (width) - typically bottom face (along X-axis)
-            createBand(w, bandingThickness, d + bandingThickness, 0, -halfH - bandingThickness/2, 0); // Bottom Y face
+        if (bandingStr.includes('All') || bandingStr === '4 edges' || bandingStr.includes('4')) {
+            // All four edges
+            createBand(bandingThickness, h, d, -halfW - bandingThickness/2, 0, 0); // Left
+            createBand(bandingThickness, h, d, halfW + bandingThickness/2, 0, 0);  // Right
+            createBand(w, bandingThickness, d, 0, -halfH - bandingThickness/2, 0); // Bottom
+            createBand(w, bandingThickness, d, 0, halfH + bandingThickness/2, 0);  // Top
+        } else if (bandingStr.includes('2 edges') || bandingStr.includes('2')) {
+            // Two edges (typically width edges)
+            createBand(w, bandingThickness, d, 0, -halfH - bandingThickness/2, 0); // Bottom
+            createBand(w, bandingThickness, d, 0, halfH + bandingThickness/2, 0);  // Top
+        } else if (bandingStr.includes('1 edge') || bandingStr.includes('1')) {
+            // One edge (typically bottom)
+            createBand(w, bandingThickness, d, 0, -halfH - bandingThickness/2, 0); // Bottom
+        } else {
+            // Default: all edges if edge banding is present but format unknown
+            createBand(bandingThickness, h, d, -halfW - bandingThickness/2, 0, 0);
+            createBand(bandingThickness, h, d, halfW + bandingThickness/2, 0, 0);
+            createBand(w, bandingThickness, d, 0, -halfH - bandingThickness/2, 0);
+            createBand(w, bandingThickness, d, 0, halfH + bandingThickness/2, 0);
         }
     }
 }
@@ -942,7 +998,7 @@ function highlightPieceOnCanvas(canvas, partData) {
     );
 }
 
-function copyTableAsMarkdown(tableId, button) {
+function copyTableAsMarkdown(tableId) {
     const tableContainer = document.getElementById(tableId);
     if (!tableContainer) {
         console.error(`Table or container with ID '${tableId}' not found.`);
@@ -958,30 +1014,101 @@ function copyTableAsMarkdown(tableId, button) {
     let markdown = '';
     const rows = table.querySelectorAll('tr');
     
+    if (rows.length === 0) {
+        alert('No table data to copy.');
+        return;
+    }
+    
     rows.forEach((row, index) => {
         const cells = row.querySelectorAll('th, td');
-        const rowData = Array.from(cells).map(cell => cell.textContent.trim()).join(' | ');
+        const rowData = Array.from(cells).map(cell => {
+            let text = cell.textContent.trim();
+            text = text.replace(/\|/g, '\\|');
+            return text;
+        }).join(' | ');
         markdown += '| ' + rowData + ' |\n';
         
-        if (index === 0) {
+        if (index === 0 && row.querySelector('th')) {
             const separator = Array.from(cells).map(() => '---').join(' | ');
             markdown += '| ' + separator + ' |\n';
         }
     });
     
-    navigator.clipboard.writeText(markdown).then(() => {
-        button.classList.add('copied');
-        const originalContent = button.innerHTML;
-        button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20,6 9,17 4,12"/></svg>`;
-        
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(markdown).then(() => {
+            showCopyFeedback();
+        }).catch(() => fallbackCopyToClipboard(markdown));
+    } else {
+        fallbackCopyToClipboard(markdown);
+    }
+}
+
+function showCopyFeedback() {
+    const button = event?.target?.closest('.icon-btn');
+    if (button) {
+        const originalHTML = button.innerHTML;
+        button.innerHTML = '✅';
+        button.style.background = '#28a745';
+        button.style.color = 'white';
         setTimeout(() => {
-            button.classList.remove('copied');
-            button.innerHTML = originalContent;
-        }, 2000);
-    }).catch(err => {
-        console.error('Failed to copy to clipboard:', err);
-        alert('Failed to copy to clipboard. Please try again.');
+            button.innerHTML = originalHTML;
+            button.style.background = '';
+            button.style.color = '';
+        }, 1500);
+    } else {
+        alert('Table copied as Markdown!');
+    }
+}
+
+function fallbackCopyToClipboard(text) {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.select();
+    
+    try {
+        document.execCommand('copy');
+        alert('Table copied as Markdown!');
+    } catch (err) {
+        alert('Copy not supported.');
+    } finally {
+        document.body.removeChild(textArea);
+    }
+}
+
+function copyCutSequenceAsMarkdown() {
+    const container = document.getElementById('cutSequenceContainer');
+    if (!container) return;
+    
+    let markdown = '# Cut Sequences\n\n';
+    const boards = container.querySelectorAll('.cut-sequence-board');
+    
+    boards.forEach(board => {
+        const title = board.querySelector('h4');
+        const table = board.querySelector('table');
+        
+        if (title) markdown += `## ${title.textContent}\n\n`;
+        if (table) {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach((row, index) => {
+                const cells = row.querySelectorAll('th, td');
+                const rowData = Array.from(cells).map(cell => cell.textContent.trim()).join(' | ');
+                markdown += '| ' + rowData + ' |\n';
+                
+                if (index === 0) {
+                    const separator = Array.from(cells).map(() => '---').join(' | ');
+                    markdown += '| ' + separator + ' |\n';
+                }
+            });
+            markdown += '\n';
+        }
     });
+    
+    navigator.clipboard.writeText(markdown).then(() => {
+        alert('Cut sequences copied as Markdown!');
+    }).catch(() => fallbackCopyToClipboard(markdown));
 }
 
 function clearPieceHighlight() {
@@ -1030,7 +1157,8 @@ function copyFullReportAsMarkdown() {
             const height = (part_type.height || 0) / window.unitFactors[reportUnits];
             const thickness = (part_type.thickness || 0) / window.unitFactors[reportUnits];
             
-            markdown += `| ${part_type.name} | ${formatNumber(width, reportPrecision)} | ${formatNumber(height, reportPrecision)} | ${formatNumber(thickness, reportPrecision)} | ${part_type.material} | ${part_type.grain_direction} | ${part_type.edge_banding || 'None'} | ${part_type.total_quantity} | ${getAreaDisplay(part_type.total_area)} |\n`;
+            const edgeBandingDisplay = typeof part_type.edge_banding === 'object' && part_type.edge_banding.type ? part_type.edge_banding.type : (part_type.edge_banding || 'None');
+            markdown += `| ${part_type.name} | ${formatNumber(width, reportPrecision)} | ${formatNumber(height, reportPrecision)} | ${formatNumber(thickness, reportPrecision)} | ${part_type.material} | ${part_type.grain_direction || 'Any'} | ${edgeBandingDisplay} | ${part_type.total_quantity} | ${getAreaDisplay(part_type.total_area)} |\n`;
         });
     }
     
@@ -1052,8 +1180,9 @@ function copyFullReportAsMarkdown() {
                 const partW = (part.width || 0) / window.unitFactors[reportUnits];
                 const partH = (part.height || 0) / window.unitFactors[reportUnits];
                 markdown += `- ${part.name}: ${formatNumber(partW, reportPrecision)}×${formatNumber(partH, reportPrecision)}`; // Removed unit
-                if (part.edge_banding && part.edge_banding !== 'None') {
-                    markdown += ` (${part.edge_banding})`;
+                const edgeBandingDisplay = typeof part.edge_banding === 'object' && part.edge_banding.type ? part.edge_banding.type : part.edge_banding;
+                if (edgeBandingDisplay && edgeBandingDisplay !== 'None') {
+                    markdown += ` (${edgeBandingDisplay})`;
                 }
                 if (part.grain_direction && part.grain_direction !== 'Any') {
                     markdown += ` [Grain: ${part.grain_direction}]`;
@@ -1233,6 +1362,9 @@ function exportInteractiveHTML() {
         return;
     }
     
+    // Show progress indicator
+    showProgressOverlay('Preparing interactive HTML export...', 10);
+    
     const reportDataJSON = JSON.stringify({
         diagrams: g_boardsData,
         report: g_reportData,
@@ -1242,7 +1374,12 @@ function exportInteractiveHTML() {
     
     if (typeof callRuby === 'function') {
         callRuby('export_interactive_html', reportDataJSON);
+        // Hide progress after a delay (Ruby will handle the actual export)
+        setTimeout(() => {
+            hideProgressOverlay();
+        }, 1000);
     } else {
+        hideProgressOverlay();
         alert('Export function not available');
     }
 }

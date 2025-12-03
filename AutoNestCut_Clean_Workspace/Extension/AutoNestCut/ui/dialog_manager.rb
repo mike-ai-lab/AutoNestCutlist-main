@@ -53,7 +53,7 @@ module AutoNestCut
       end
 
       html_file = File.join(__dir__, 'html', 'main.html')
-      AutoNestCut.set_html_with_cache_busting(@dialog, html_file)
+      @dialog.set_file(html_file)
 
       # Send initial data to dialog when it's ready
       @dialog.add_action_callback("ready") do |action_context|
@@ -152,6 +152,13 @@ module AutoNestCut
           end
           latest_settings['stock_materials'] = all_materials_for_nester # Update settings for Nester
 
+          # Validate component dimensions before processing
+          validation_result = validate_component_dimensions(@parts_by_material, latest_settings['stock_materials'])
+          if validation_result[:has_errors]
+            @dialog.execute_script("showError('#{validation_result[:message].gsub("'", "\\'")}');")
+            return
+          end
+
           process_with_async_nesting(latest_settings)
 
         rescue => e
@@ -166,8 +173,11 @@ module AutoNestCut
       @dialog.add_action_callback("export_csv") do |action_context, report_data_json|
         begin
           if report_data_json && !report_data_json.empty?
-            report_data = JSON.parse(report_data_json, symbolize_names: true)
-            # Pass the latest global settings for unit/precision/currency handling in CSV export
+            if report_data_json.is_a?(String)
+              report_data = JSON.parse(report_data_json, symbolize_names: true)
+            else
+              report_data = report_data_json
+            end
             export_csv_report(report_data, Config.get_cached_settings)
           else
             UI.messagebox("Error exporting CSV: No report data available")
@@ -177,10 +187,23 @@ module AutoNestCut
         end
       end
 
+
+    @dialog.add_action_callback("export_to_pdf") do |action_context, html_content|
+      begin
+        pdf_generator = ProfessionalPDFGenerator.new
+        pdf_generator.generate_professional_pdf(html_content, @settings)
+        @dialog.execute_script("hideProgressOverlay();")
+      rescue => e
+        puts "ERROR: Failed to generate professional PDF: #{e.message}"
+        @dialog.execute_script("hideProgressOverlay(); showError('Error generating PDF: #{e.message.gsub("'", "\\'")}')")
+      end
+    end
+
       @dialog.add_action_callback("export_interactive_html") do |action_context, report_data_json|
         begin
-          report_data = JSON.parse(report_data_json)
-          export_interactive_html_report(report_data)
+          puts "DEBUG: Interactive HTML export requested"
+          report_generator = ReportGenerator.new
+          report_generator.export_interactive_html(report_data_json)
         rescue => e
           puts "ERROR exporting interactive HTML: #{e.message}"
           UI.messagebox("Error exporting HTML: #{e.message}")
@@ -192,23 +215,21 @@ module AutoNestCut
           model_name = Sketchup.active_model.title.empty? ? "Untitled" : Sketchup.active_model.title.gsub(/[^\w]/, '_')
           base_name = "AutoNestCut_Report_#{model_name}"
           counter = 1
-          desktop_path = Compatibility.desktop_path
+          documents_path = Compatibility.documents_path
           
           loop do
             filename = "#{base_name}_#{counter}.html"
-            full_path = File.join(desktop_path, filename)
+            full_path = File.join(documents_path, filename)
             
             unless File.exist?(full_path)
               File.write(full_path, html_content, encoding: 'UTF-8')
-              UI.messagebox("Interactive HTML report exported to Desktop: #{filename}")
+              UI.messagebox("Interactive HTML report exported to Documents: #{filename}")
               return
             end
             
             counter += 1
           end
         rescue => e
-          puts "ERROR exporting HTML: #{e.message}"
-          puts e.backtrace
           UI.messagebox("Error exporting HTML: #{e.message}")
         end
       end
@@ -224,11 +245,7 @@ module AutoNestCut
             height: 800
           )
           
-          desktop_path = Compatibility.desktop_path
-          temp_file = File.join(desktop_path, "AutoNestCut_PDF_Preview_Temp.html")
-          File.write(temp_file, html_content, encoding: 'UTF-8')
-          
-          print_dialog.set_file(temp_file)
+          print_dialog.set_html(html_content)
           print_dialog.show
         rescue => e
           puts "ERROR opening PDF preview: #{e.message}"
@@ -266,19 +283,16 @@ module AutoNestCut
       end
 
       @dialog.add_action_callback("export_materials_database") do |action_context|
-        puts "DEBUG: Exporting materials database."
-        desktop_path = Compatibility.desktop_path
+        documents_path = Compatibility.documents_path
         filename = "AutoNestCut_Materials_Database_#{Time.now.strftime('%Y%m%d')}.csv"
-        file_path = File.join(desktop_path, filename)
+        file_path = File.join(documents_path, filename)
 
         materials = MaterialsDatabase.load_database
-        # Save before copying to ensure latest data is written
         MaterialsDatabase.save_database(materials)
 
-        # Copy to desktop
         require 'fileutils'
         FileUtils.cp(MaterialsDatabase.database_file, file_path)
-        UI.messagebox("Materials database exported to Desktop: #{filename}")
+        UI.messagebox("Materials database exported to Documents: #{filename}")
       end
 
       @dialog.add_action_callback("highlight_material") do |action_context, material_name|
@@ -319,6 +333,57 @@ module AutoNestCut
     end
 
     private
+
+    def validate_component_dimensions(parts_by_material, stock_materials)
+      errors = []
+      
+      parts_by_material.each do |material_name, part_types|
+        stock_config = stock_materials[material_name]
+        next unless stock_config
+        
+        stock_width = stock_config['width'].to_f
+        stock_height = stock_config['height'].to_f
+        stock_thickness = stock_config['thickness'].to_f
+        
+        part_types.each do |part_entry|
+          part_obj = part_entry.is_a?(Hash) ? part_entry[:part_type] : part_entry
+          next unless part_obj.is_a?(AutoNestCut::Part)
+          
+          part_width = part_obj.width.to_f
+          part_height = part_obj.height.to_f
+          part_thickness = part_obj.thickness.to_f
+          
+          # Check thickness compatibility
+          if (part_thickness - stock_thickness).abs > 0.1
+            errors << "Invalid thickness: Component '#{part_obj.name}' thickness (#{part_thickness.round(1)}mm) does not match sheet thickness (#{stock_thickness.round(1)}mm). Set the sheet thickness to at least #{part_thickness.round(1)}mm."
+          end
+          
+          # Check if part fits in either orientation
+          fits_normal = part_width <= stock_width && part_height <= stock_height
+          fits_rotated = part_height <= stock_width && part_width <= stock_height
+          
+          unless fits_normal || fits_rotated
+            if part_width > stock_width && part_height > stock_height
+              errors << "Incompatible component size: Component '#{part_obj.name}' (#{part_width.round(1)}×#{part_height.round(1)}mm) exceeds sheet dimensions (#{stock_width.round(1)}×#{stock_height.round(1)}mm). Adjust the sheet size to at least #{[part_width, part_height].max.round(1)}×#{[part_width, part_height].min.round(1)}mm."
+            elsif part_width > stock_width
+              errors << "Invalid width: Component '#{part_obj.name}' width (#{part_width.round(1)}mm) is larger than sheet width (#{stock_width.round(1)}mm). Increase the sheet width to at least #{part_width.round(1)}mm."
+            elsif part_height > stock_height
+              errors << "Invalid height: Component '#{part_obj.name}' height (#{part_height.round(1)}mm) is larger than sheet height (#{stock_height.round(1)}mm). Increase the sheet height to at least #{part_height.round(1)}mm."
+            end
+          end
+        end
+      end
+      
+      if errors.any?
+        if errors.length == 1
+          { has_errors: true, message: errors.first }
+        else
+          { has_errors: true, message: "Multiple incompatible components found:\n\n#{errors.join('\n\n')}" }
+        end
+      else
+        { has_errors: false, message: nil }
+      end
+    end
 
     # Sends all initial data (settings, parts, materials, etc.) to the frontend
     def send_initial_data
@@ -531,7 +596,7 @@ module AutoNestCut
         @boards = message[:boards]
         @last_processed_cache_key = message[:cache_key]
 
-        if message[:cache_key] && @boards
+        if message[:cache_key] && @boards && !@boards.empty?
           @nesting_cache[message[:cache_key]] = @boards
           puts "Nesting results cached for key: #{message[:cache_key]}"
         end
@@ -569,7 +634,7 @@ module AutoNestCut
 
       if boards.empty?
         @dialog.execute_script("hideProgressOverlay()")
-        @dialog.execute_script("showError('No boards could be generated. Please check your material settings and part dimensions.')")
+        @dialog.execute_script("showError('General failure: No boards could be generated. Check material settings and part dimensions. Ensure all components fit within sheet width, height, and thickness.')")
         return
       end
 
@@ -605,32 +670,29 @@ module AutoNestCut
         result[material] = parts.map do |part_entry|
           # Robustly extract Part object
           part_type_obj = nil
+          total_quantity = 1
+          
           if part_entry.is_a?(Hash) && part_entry.key?(:part_type)
             part_type_obj = part_entry[:part_type]
+            total_quantity = part_entry[:total_quantity] || 1
           elsif part_entry.is_a?(AutoNestCut::Part)
             part_type_obj = part_entry
+            total_quantity = 1
           end
 
           if part_type_obj.is_a?(AutoNestCut::Part)
             {
-              name: part_type_obj.name,
-              width: part_type_obj.width,
-              height: part_type_obj.height,
-              thickness: part_type_obj.thickness, # Include thickness
-              total_quantity: part_entry[:total_quantity] || 1
+              name: part_type_obj.name || 'Unnamed Part',
+              width: part_type_obj.width || 0,
+              height: part_type_obj.height || 0,
+              thickness: part_type_obj.thickness || 0,
+              total_quantity: total_quantity
             }
           else
-            # Fallback for unexpected part_entry format, or raise error for debug
-            puts "Warning: Unexpected part_entry format in serialize_parts_by_material: #{part_entry.inspect}"
-            {
-              name: 'UNKNOWN_PART',
-              width: 0,
-              height: 0,
-              thickness: 0,
-              total_quantity: part_entry[:total_quantity] || 1
-            }
+            puts "ERROR: Invalid part data structure: #{part_entry.inspect}"
+            nil # Return nil to filter out invalid entries
           end
-        end
+        end.compact # Remove nil entries
       end
       result
     end
@@ -770,49 +832,81 @@ module AutoNestCut
 
     def export_csv_report(report_data, global_settings)
       model_name = Sketchup.active_model.title.empty? ? "Untitled" : Sketchup.active_model.title.gsub(/[^\w]/, '_')
-
-      base_name = "Cutting_List_#{model_name}"
+      base_name = "AutoNestCut_Report_#{model_name}"
       counter = 1
-
-      desktop_path = Compatibility.desktop_path
+      documents_path = Compatibility.documents_path
 
       loop do
         filename = "#{base_name}_#{counter}.csv"
-        full_path = File.join(desktop_path, filename)
+        full_path = File.join(documents_path, filename)
 
         unless File.exist?(full_path)
           begin
             reporter = ReportGenerator.new
-            # Pass global settings to export_csv for unit, precision, currency consistency
-            reporter.export_csv(full_path, report_data, global_settings) # Pass global_settings here
-            UI.messagebox("Cut list exported to Desktop: #{filename}")
+            reporter.export_csv(full_path, report_data)
+            UI.messagebox("CSV report exported to Documents: #{filename}")
             return
           rescue => e
-            puts "ERROR exporting CSV: #{e.message}"
-            puts e.backtrace
             UI.messagebox("Error exporting CSV: #{e.message}")
             return
           end
         end
-
         counter += 1
       end
     end
 
+    def export_csv_new(report_data)
+      require 'csv'
+      
+      model_name = Sketchup.active_model.title.empty? ? "Untitled" : Sketchup.active_model.title.gsub(/[^\w]/, '_')
+      filename = "Cutting_List_#{model_name}_#{Time.now.strftime('%Y%m%d_%H%M%S')}.csv"
+      desktop_path = File.join(ENV['USERPROFILE'] || ENV['HOME'], 'Desktop')
+      full_path = File.join(desktop_path, filename)
+      
+      CSV.open(full_path, 'w') do |csv|
+        csv << ["Part Types"]
+        csv << ["Name", "Width", "Height", "Material", "Quantity"]
+        
+        if report_data[:unique_part_types]
+          report_data[:unique_part_types].each do |part|
+            csv << [
+              part[:name] || '',
+              part[:width] || 0,
+              part[:height] || 0,
+              part[:material] || '',
+              part[:total_quantity] || 0
+            ]
+          end
+        end
+        
+        csv << []
+        csv << ["Summary"]
+        if report_data[:summary]
+          csv << ["Total Parts", report_data[:summary][:total_parts_instances] || 0]
+          csv << ["Total Boards", report_data[:summary][:total_boards] || 0]
+          csv << ["Total Cost", report_data[:summary][:total_project_cost] || 0]
+        end
+      end
+      
+      UI.messagebox("CSV exported to Desktop: #{filename}")
+    rescue => e
+      UI.messagebox("CSV export failed: #{e.message}")
+    end
+
     def export_interactive_html_report(report_data)
       model_name = Sketchup.active_model.title.empty? ? "Untitled" : Sketchup.active_model.title.gsub(/[^\w]/, '_')
-      base_name = "AutoNestCut_Interactive_Report_#{model_name}"
+      base_name = "AutoNestCut_Report_#{model_name}"
       counter = 1
-      desktop_path = Compatibility.desktop_path
+      documents_path = Compatibility.documents_path
 
       loop do
         filename = "#{base_name}_#{counter}.html"
-        full_path = File.join(desktop_path, filename)
+        full_path = File.join(documents_path, filename)
 
         unless File.exist?(full_path)
           html_content = generate_standalone_html(report_data)
           File.write(full_path, html_content, encoding: 'UTF-8')
-          UI.messagebox("Interactive HTML report exported to Desktop: #{filename}")
+          UI.messagebox("Interactive HTML report exported to Documents: #{filename}")
           return
         end
 
@@ -821,10 +915,123 @@ module AutoNestCut
     end
 
     def generate_standalone_html(report_data)
-      css_file = File.join(__dir__, 'html', 'diagrams_style.css')
-      css_content = File.read(css_file)
+      css_file = File.join(__dir__, 'html', 'style.css')
+      diagrams_css_file = File.join(__dir__, 'html', 'diagrams_style.css')
       js_file = File.join(__dir__, 'html', 'diagrams_report.js')
-      js_content = File.read(js_file)
+      
+      css_content = File.exist?(css_file) ? File.read(css_file) : ''
+      diagrams_css_content = File.exist?(diagrams_css_file) ? File.read(diagrams_css_file) : ''
+      js_content = File.exist?(js_file) ? File.read(js_file) : ''
+      
+      # Add current interface styling overrides for consistency
+      current_styling = <<~CSS
+        /* Updated styling to match current interface */
+        .materials-header {
+          display: grid;
+          grid-template-columns: 300px 120px 120px 120px 120px 80px 80px;
+          gap: 12px;
+          padding: 12px 16px;
+          background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+          border: 1px solid #e1e5e9;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 700;
+          color: #1a1a1a;
+          margin-bottom: 12px;
+          font-family: 'Inter', sans-serif !important;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+          width: fit-content;
+        }
+        
+        .material-item {
+          display: grid;
+          grid-template-columns: 300px 120px 120px 120px 120px 80px 80px;
+          gap: 12px;
+          padding: 12px 16px;
+          border-radius: 8px;
+          align-items: center;
+          margin-bottom: 8px;
+          border: 1px solid #e1e5e9;
+          transition: all 0.2s ease;
+          background: #ffffff;
+        }
+        
+        .parts-card table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+        
+        /* Enhanced table styling for exports */
+        th, td {
+          text-align: left !important;
+          padding: 8px 12px;
+          border-bottom: 1px solid #d0d7de;
+          font-family: 'Inter', sans-serif !important;
+          vertical-align: middle;
+        }
+        
+        th {
+          background: #f5f5f5 !important;
+          font-weight: 700;
+          position: sticky;
+          top: 0;
+          z-index: 10;
+        }
+        
+        tbody tr:hover {
+          background: #f6f8fa !important;
+        }
+        
+        /* Right-align numeric columns */
+        th:nth-child(n+2):not(th:nth-child(5)):not(th:nth-child(1)),
+        td:nth-child(n+2):not(td:nth-child(5)):not(td:nth-child(1)) {
+          text-align: right !important;
+        }
+        
+        /* Keep text columns left-aligned */
+        th:nth-child(1), td:nth-child(1),
+        th:nth-child(5), td:nth-child(5) {
+          text-align: left !important;
+        }
+        
+        .total-highlight {
+          font-weight: 600;
+          color: #1a1a1a;
+          background: #f0f9ff !important;
+        }
+        
+        /* Cut sequence styling */
+        .cut-sequence-board {
+          margin-bottom: 24px;
+          padding: 16px;
+          border: 1px solid #d0d7de;
+          border-radius: 6px;
+          background: #f8fafc;
+        }
+        
+        .cut-sequence-board h4 {
+          margin: 0 0 8px 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: #1a1a1a;
+          font-family: 'Inter', sans-serif !important;
+        }
+        
+        .cut-sequence-table {
+          width: 100%;
+          margin-top: 12px;
+        }
+        
+        .cut-sequence-table th {
+          background: #ffffff !important;
+          font-weight: 600;
+        }
+        
+        .cut-sequence-table td:first-child {
+          font-weight: 600;
+          color: #007cba;
+        }
+      CSS
 
       <<~HTML
       <!DOCTYPE html>
@@ -832,28 +1039,80 @@ module AutoNestCut
       <head>
         <meta charset="UTF-8">
         <title>AutoNestCut Interactive Report</title>
-        <style>#{css_content}</style>
+        <style>
+        #{css_content}
+        #{diagrams_css_content}
+        #{current_styling}
+        body { margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; }
+        .floating-print { position: fixed; top: 20px; right: 20px; z-index: 1000; background: #007cba; color: white; border: none; padding: 12px; border-radius: 50%; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .floating-print:hover { background: #005a87; }
+        </style>
       </head>
       <body>
+        <button class="floating-print" onclick="window.print()" title="Print Report">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6,9 6,2 18,2 18,9"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <polyline points="6,14 6,22 18,22 18,14"/>
+          </svg>
+        </button>
+        
         <div class="container">
-          <div id="diagramsContainer" class="diagrams-container"><h2>Diagrams</h2></div>
+          <div id="diagramsContainer" class="diagrams-container">
+            <h2>Cutting Diagrams</h2>
+          </div>
           <div class="resizer" id="resizer"></div>
           <div id="reportContainer" class="report-container">
-            <h2>Report Details</h2>
-            <div class="section-separator"></div>
+            <h2>Materials Used</h2>
+            <div class="table-with-controls">
+              <table id="materialsUsedTable"></table>
+            </div>
+            
             <h2>Overall Summary</h2>
-            <table id="summaryTable"></table>
-            <div class="section-separator"></div>
+            <div class="table-with-controls">
+              <table id="summaryTable"></table>
+            </div>
+            
             <h2>Unique Part Types</h2>
-            <table id="uniquePartTypesTable"></table>
-            <div class="section-separator"></div>
+            <div class="table-with-controls">
+              <table id="uniquePartTypesTable"></table>
+            </div>
+            
+            <h2>Material Requirements</h2>
+            <div class="table-with-controls">
+              <table id="materialRequirementsTable"></table>
+            </div>
+            
             <h2>Sheet Inventory Summary</h2>
-            <table id="sheetInventoryTable"></table>
-            <div class="section-separator"></div>
+            <div class="table-with-controls">
+              <table id="sheetInventoryTable"></table>
+            </div>
+            
+            <h2>Cut Sequences</h2>
+            <div id="cutSequenceContainer"></div>
+            
+            <h2>Usable Offcuts</h2>
+            <div class="table-with-controls">
+              <table id="offcutsTable"></table>
+            </div>
+            
             <h2>Cut List & Part Details</h2>
-            <table id="partsTable"></table>
+            <div class="tree-controls">
+              <button type="button" id="treeToggle" onclick="toggleTreeView()">Show Tree Structure</button>
+              <div class="tree-search" id="treeSearchContainer" style="display: none;">
+                <input type="text" id="treeSearch" placeholder="Search components..." oninput="filterTree()">
+                <button type="button" onclick="clearTreeSearch()">Clear</button>
+                <button type="button" onclick="expandAll()">Expand All</button>
+                <button type="button" onclick="collapseAll()">Collapse All</button>
+              </div>
+            </div>
+            <div id="treeStructure" class="tree-structure" style="display: none;"></div>
+            <div class="table-with-controls">
+              <table id="partsTable"></table>
+            </div>
           </div>
         </div>
+        
         <div id="partModal" class="modal">
           <div class="modal-content">
             <span class="close">&times;</span>
@@ -862,6 +1121,7 @@ module AutoNestCut
             <div id="modalInfo"></div>
           </div>
         </div>
+        
         <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
         <script>#{js_content}</script>
@@ -869,12 +1129,65 @@ module AutoNestCut
           const reportData = #{report_data.to_json};
           document.addEventListener('DOMContentLoaded', () => {
             receiveData(reportData);
+            
+            // Add Material Requirements table
+            const materialReqTable = document.getElementById('materialRequirementsTable');
+            if (materialReqTable && reportData.diagrams) {
+              materialReqTable.innerHTML = generateBoardsSummaryTableHTML(reportData.diagrams);
+            }
+            
+            // Add Cut Sequences
+            if (typeof renderCutSequences === 'function' && reportData.report.cut_sequences) {
+              renderCutSequences(reportData.report);
+            }
+            
+            // Add Offcuts table
+            const offcutsTable = document.getElementById('offcutsTable');
+            if (offcutsTable && reportData.report.usable_offcuts) {
+              if (reportData.report.usable_offcuts.length === 0) {
+                offcutsTable.innerHTML = '<thead><tr><th>Sheet #</th><th>Material</th><th>Estimated Size</th><th>Area (m²)</th></tr></thead><tbody><tr><td colspan="4">No significant offcuts</td></tr></tbody>';
+              } else {
+                let html = '<thead><tr><th>Sheet #</th><th>Material</th><th>Estimated Size</th><th>Area (m²)</th></tr></thead><tbody>';
+                reportData.report.usable_offcuts.forEach(offcut => {
+                  html += `<tr><td>${offcut.board_number}</td><td>${offcut.material}</td><td>${offcut.estimated_dimensions}</td><td>${offcut.area_m2}</td></tr>`;
+                });
+                html += '</tbody>';
+                offcutsTable.innerHTML = html;
+              }
+            }
+            
             initResizer();
             const modal = document.getElementById('partModal');
             const closeBtns = document.querySelectorAll('#partModal .close');
             closeBtns.forEach(btn => btn.addEventListener('click', () => modal.style.display = 'none'));
             window.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
           });
+          
+          function generateBoardsSummaryTableHTML(boardsData) {
+            if (!boardsData || boardsData.length === 0) return '<thead><tr><th>Sheet</th><th>Material</th><th>Dimensions</th><th>Parts</th><th>Efficiency</th><th>Waste</th></tr></thead><tbody><tr><td colspan="6">No material requirements available</td></tr></tbody>';
+            
+            const reportUnits = window.currentUnits || 'mm';
+            const reportPrecision = window.currentPrecision ?? 1;
+            
+            let html = `<thead><tr><th>Sheet</th><th>Material</th><th>Dimensions (${reportUnits})</th><th>Parts Count</th><th>Efficiency</th><th>Waste</th></tr></thead><tbody>`;
+            
+            boardsData.forEach((board, index) => {
+              const width = (board.stock_width || 0) / (window.unitFactors[reportUnits] || 1);
+              const height = (board.stock_height || 0) / (window.unitFactors[reportUnits] || 1);
+              
+              html += `<tr>
+                <td>Sheet ${index + 1}</td>
+                <td>${board.material}</td>
+                <td>${formatNumber(width, reportPrecision)} × ${formatNumber(height, reportPrecision)}</td>
+                <td>${board.parts ? board.parts.length : 0}</td>
+                <td>${formatNumber(board.efficiency_percentage, 1)}%</td>
+                <td>${formatNumber(board.waste_percentage, 1)}%</td>
+              </tr>`;
+            });
+            
+            html += `</tbody>`;
+            return html;
+          }
         </script>
       </body>
       </html>

@@ -1,0 +1,366 @@
+/* Professional styling to match AutoNestCut Extension interface */
+
+/* Import Inter font for consistency */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+/* Override Tailwind with professional styling */
+* {
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* Professional color scheme matching extension */
+:root {
+    --primary-color: #007cba; /* Professional blue */
+    --secondary-color: #005a87; /* Darker blue */
+    --accent-color: #28a745; /* Success green */
+    --neutral-color: #24292e; /* Professional dark text */
+    --base-100-color: #ffffff;
+    --base-200-color: #f6f8fa; /* Light background */
+    --base-300-color: #d0d7de; /* Border color */
+    --text-primary: #000000; /* Strong black text */
+    --text-secondary: #656d76; /* Muted text */
+}
+
+/* Professional scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--base-200-color);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--neutral-color);
+    border-radius: 4px;
+    border: 1px solid var(--base-300-color);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-color);
+}
+
+/* Professional button styling */
+.btn-professional {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    min-height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid var(--base-300-color);
+    background: var(--base-100-color);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif !important;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    outline: none;
+}
+
+.btn-professional:hover {
+    background: var(--base-200-color);
+    border-color: #8c959f;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.btn-professional.primary {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.btn-professional.primary:hover {
+    background: var(--secondary-color);
+    border-color: var(--secondary-color);
+}
+
+/* Professional table styling */
+.table-professional {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    background: var(--base-100-color);
+    border: 1px solid var(--base-300-color);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.table-professional th {
+    background: #f5f5f5;
+    color: var(--text-primary);
+    font-weight: 700;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--base-300-color);
+    font-family: 'Inter', sans-serif !important;
+}
+
+.table-professional td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: var(--text-primary);
+    vertical-align: middle;
+}
+
+.table-professional tbody tr:hover {
+    background: var(--base-200-color);
+}
+
+.table-professional tbody tr:nth-child(even) {
+    background: #fafbfc;
+}
+
+/* Professional card styling */
+.card-professional {
+    background: var(--base-100-color);
+    border: 1px solid var(--base-300-color);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    transition: all 0.2s ease;
+}
+
+.card-professional:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    transform: translateY(-1px);
+}
+
+/* Professional input styling */
+.input-professional {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--base-300-color);
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: 'Inter', sans-serif !important;
+    background: var(--base-100-color);
+    color: var(--text-primary);
+    transition: all 0.15s ease;
+}
+
+.input-professional:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(0, 124, 186, 0.1);
+}
+
+/* Professional header styling */
+.header-professional {
+    background: var(--base-100-color);
+    border-bottom: 1px solid var(--base-300-color);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.header-professional h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* Professional layout with cohesive scrolling */
+.layout-professional {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: var(--base-200-color);
+}
+
+.main-professional {
+    display: flex;
+    flex: 1;
+    overflow-y: auto; /* Cohesive scrolling */
+    overflow-x: hidden;
+}
+
+.sidebar-professional {
+    flex: 0 0 300px;
+    min-width: 300px;
+    padding: 16px;
+    background: var(--base-100-color);
+    border-right: 1px solid var(--base-300-color);
+    overflow-y: visible; /* No individual scrolling */
+}
+
+.content-professional {
+    flex: 1;
+    padding: 16px;
+    background: var(--base-100-color);
+    overflow-y: visible; /* No individual scrolling */
+    min-width: 0;
+}
+
+/* Professional typography */
+.text-professional-primary {
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif !important;
+}
+
+.text-professional-secondary {
+    color: var(--text-secondary);
+    font-family: 'Inter', sans-serif !important;
+}
+
+.heading-professional {
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+}
+
+.heading-professional.large {
+    font-size: 24px;
+}
+
+.heading-professional.medium {
+    font-size: 18px;
+}
+
+.heading-professional.small {
+    font-size: 16px;
+}
+
+/* Professional spacing utilities */
+.spacing-professional-sm {
+    margin: 8px;
+}
+
+.spacing-professional-md {
+    margin: 16px;
+}
+
+.spacing-professional-lg {
+    margin: 24px;
+}
+
+/* Professional status indicators */
+.status-professional {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: 'Inter', sans-serif !important;
+}
+
+.status-professional.success {
+    background: #f0f9ff;
+    color: #22863a;
+    border: 1px solid #b3d9ff;
+}
+
+.status-professional.warning {
+    background: #fffbeb;
+    color: #d97706;
+    border: 1px solid #fed7aa;
+}
+
+.status-professional.error {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+/* Professional icon styling */
+.icon-professional {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform 0.15s ease;
+}
+
+.icon-professional:hover {
+    transform: scale(1.1);
+}
+
+/* Override Tailwind classes with professional styling */
+.bg-slate-50 {
+    background-color: var(--base-200-color) !important;
+}
+
+.bg-white {
+    background-color: var(--base-100-color) !important;
+}
+
+.text-slate-900 {
+    color: var(--text-primary) !important;
+}
+
+.text-slate-500 {
+    color: var(--text-secondary) !important;
+}
+
+.border-slate-200 {
+    border-color: var(--base-300-color) !important;
+}
+
+/* Professional responsive design */
+@media (max-width: 768px) {
+    .sidebar-professional {
+        flex: 0 0 250px;
+        min-width: 250px;
+    }
+    
+    .header-professional {
+        padding: 8px 16px;
+        height: 48px;
+    }
+    
+    .header-professional h1 {
+        font-size: 16px;
+    }
+}
+
+/* Professional animation utilities */
+.animate-professional {
+    transition: all 0.2s ease;
+}
+
+.animate-professional:hover {
+    transform: translateY(-1px);
+}
+
+/* Professional focus states */
+.focus-professional:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 124, 186, 0.1);
+}
+
+/* Professional loading states */
+.loading-professional {
+    position: relative;
+    overflow: hidden;
+}
+
+.loading-professional::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0, 124, 186, 0.1), transparent);
+    animation: loading-shimmer 1.5s infinite;
+}
+
+@keyframes loading-shimmer {
+    0% { left: -100%; }
+    100% { left: 100%; }
+}

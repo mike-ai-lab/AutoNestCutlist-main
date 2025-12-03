@@ -1,18 +1,23 @@
 // Table customization functionality
 let currentTableId = null;
 let tableSettings = {};
+// Apply Professional template as global default
 let globalTableSettings = {
-    fontSize: '14px',
-    cellPadding: '8px 12px',
-    headerBg: '#f5f5f5',
-    headerColor: '#000000',
-    borderWidth: '1px',
-    borderColor: '#d0d7de',
+    fontSize: '13px',
+    cellPadding: '10px 14px',
+    headerBg: '#1f2937',
+    headerColor: '#ffffff',
+    borderWidth: '2px',
+    borderColor: '#374151',
     textAlign: 'left',
     verticalAlign: 'middle',
     textWrap: 'normal',
-    rowHover: '#f6f8fa'
+    rowHover: '#f9fafb'
 };
+
+// Undo history management
+let undoHistory = [];
+let maxUndoSteps = 20;
 
 // Text labels and template management
 let textLabels = {
@@ -71,12 +76,6 @@ function closeTableCustomization() {
     currentTableId = null;
 }
 
-// Toggle global table settings
-function toggleGlobalTableSettings() {
-    const controls = document.getElementById('globalTableControls');
-    controls.classList.toggle('active');
-}
-
 // Get display name for table
 function getTableDisplayName(tableId) {
     const names = {
@@ -112,6 +111,9 @@ function loadTableSettingsToPanel(tableId) {
 function applyTableSetting(property, value) {
     if (!currentTableId) return;
     
+    // Save current state to undo history
+    saveToUndoHistory();
+    
     // Initialize table settings if not exists
     if (!tableSettings[currentTableId]) {
         tableSettings[currentTableId] = {};
@@ -130,17 +132,16 @@ function applyTableSetting(property, value) {
 
 // Apply global table setting
 function applyGlobalTableSetting(property, value) {
+    // Save current state to undo history
+    saveToUndoHistory();
+    
     globalTableSettings[property] = value;
     
-    // Apply to all tables immediately
-    const tableIds = ['materialsUsedTable', 'summaryTable', 'uniquePartTypesTable', 'sheetInventoryTable', 'partsTable'];
-    tableIds.forEach(tableId => {
-        const table = document.getElementById(tableId);
-        if (table) {
-            // Merge individual settings with global for this table
-            const mergedSettings = { ...globalTableSettings, ...(tableSettings[tableId] || {}) };
-            applySettingsToTable(tableId, mergedSettings);
-        }
+    // Apply to all tables immediately (dynamic discovery)
+    document.querySelectorAll('.table-with-controls table').forEach(table => {
+        const tableId = table.id || '';
+        const mergedSettings = { ...globalTableSettings, ...(tableSettings[tableId] || {}) };
+        applySettingsToTable(tableId, mergedSettings);
     });
     
     // Update global controls
@@ -224,14 +225,10 @@ function applySettingsToTable(tableId, settings) {
 
 // Apply all table settings
 function applyAllTableSettings() {
-    const tableIds = ['materialsUsedTable', 'summaryTable', 'uniquePartTypesTable', 'sheetInventoryTable', 'partsTable'];
-    tableIds.forEach(tableId => {
-        const table = document.getElementById(tableId);
-        if (table) {
-            // Merge global and individual settings
-            const mergedSettings = { ...globalTableSettings, ...(tableSettings[tableId] || {}) };
-            applySettingsToTable(tableId, mergedSettings);
-        }
+    document.querySelectorAll('.table-with-controls table').forEach(table => {
+        const tableId = table.id || '';
+        const mergedSettings = { ...globalTableSettings, ...(tableSettings[tableId] || {}) };
+        applySettingsToTable(tableId, mergedSettings);
     });
 }
 
@@ -255,12 +252,9 @@ function resetTableSettings() {
 // Apply all global settings
 function applyAllGlobalSettings() {
     // Force apply global settings to all tables
-    const tableIds = ['materialsUsedTable', 'summaryTable', 'uniquePartTypesTable', 'sheetInventoryTable', 'partsTable'];
-    tableIds.forEach(tableId => {
-        const table = document.getElementById(tableId);
-        if (table) {
-            applySettingsToTable(tableId, globalTableSettings);
-        }
+    document.querySelectorAll('.table-with-controls table').forEach(table => {
+        const tableId = table.id || '';
+        applySettingsToTable(tableId, globalTableSettings);
     });
     
     // Save settings
@@ -313,6 +307,9 @@ function darkenColor(color, percent) {
 // Apply current table settings to global
 function applyToGlobal() {
     if (!currentTableId || !tableSettings[currentTableId]) return;
+    
+    // Save current state to undo history
+    saveToUndoHistory();
     
     // Copy individual settings to global
     const individualSettings = tableSettings[currentTableId];
@@ -546,6 +543,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // Delay initialization to ensure tables are rendered
     setTimeout(() => {
         initTableCustomization();
+        // Ensure all dynamically created tables have IDs; if missing, assign
+        document.querySelectorAll('.table-with-controls table').forEach((table, idx) => {
+            if (!table.id) {
+                table.id = `reportTable_${idx}`;
+            }
+        });
     }, 500);
 });
 
@@ -1185,11 +1188,64 @@ function openTableCustomization(tableId) {
 
 function closeTableCustomization() {
     const panel = document.getElementById('tableCustomizationPanel');
-    panel.style.right = '-300px';
+    panel.style.right = '-350px';
     currentTableId = null;
 }
 
 function toggleGlobalTableSettings() {
-    const controls = document.getElementById('globalTableControls');
-    controls.style.display = controls.style.display === 'none' || !controls.style.display ? 'block' : 'none';
+    const panel = document.getElementById('globalTableModal');
+    if (panel) panel.style.left = '0';
+}
+
+function closeGlobalTableSettings() {
+    const panel = document.getElementById('globalTableModal');
+    if (panel) panel.style.left = '-360px';
+}
+
+// Undo functionality
+function saveToUndoHistory() {
+    const state = {
+        tableSettings: JSON.parse(JSON.stringify(tableSettings)),
+        globalTableSettings: JSON.parse(JSON.stringify(globalTableSettings)),
+        timestamp: Date.now()
+    };
+    
+    undoHistory.push(state);
+    
+    // Limit history size
+    if (undoHistory.length > maxUndoSteps) {
+        undoHistory.shift();
+    }
+}
+
+function undoLastChange() {
+    if (undoHistory.length === 0) {
+        showApplyFeedback('No changes to undo');
+        return;
+    }
+    
+    // Get previous state
+    const previousState = undoHistory.pop();
+    
+    // Restore state
+    tableSettings = JSON.parse(JSON.stringify(previousState.tableSettings));
+    globalTableSettings = JSON.parse(JSON.stringify(previousState.globalTableSettings));
+    
+    // Apply to all tables
+    applyAllTableSettings();
+    
+    // Update controls
+    updateGlobalControls();
+    if (currentTableId) {
+        loadTableSettingsToPanel(currentTableId);
+    }
+    
+    // Save restored state
+    saveTableSettings();
+    
+    showApplyFeedback('Changes undone');
+}
+
+function clearUndoHistory() {
+    undoHistory = [];
 }

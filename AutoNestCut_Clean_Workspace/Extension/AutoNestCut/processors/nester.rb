@@ -79,6 +79,19 @@ module AutoNestCut
       boards = []
       remaining_parts = individual_parts_to_place.dup
 
+      # Validate parts can fit in stock dimensions
+      oversized_parts = remaining_parts.select do |part|
+        part_fits_normal = part.width <= stock_width && part.height <= stock_height
+        part_fits_rotated = allow_rotation && part.height <= stock_width && part.width <= stock_height
+        !(part_fits_normal || part_fits_rotated)
+      end
+      
+      unless oversized_parts.empty?
+        oversized_part = oversized_parts.first
+        error_msg = "Component '#{oversized_part.name}' (#{oversized_part.width.round(1)}×#{oversized_part.height.round(1)}mm) exceeds sheet dimensions (#{stock_width.round(1)}×#{stock_height.round(1)}mm) for material '#{material}'."
+        raise StandardError, error_msg
+      end
+
       # Sort by area descending is a common heuristic for better packing
       remaining_parts.sort_by! { |part_instance| -part_instance.area }
 
@@ -120,7 +133,11 @@ module AutoNestCut
         else
           # If no parts could be placed on a new board, it means the remaining parts
           # are either too large for any stock or cannot fit due to kerf/gaps.
-          # We break to avoid infinite loops with unplaceable parts.
+          unless remaining_parts.empty?
+            unplaceable_part = remaining_parts.first
+            error_msg = "Unable to place component '#{unplaceable_part.name}' (#{unplaceable_part.width.round(1)}×#{unplaceable_part.height.round(1)}mm) on sheet (#{stock_width.round(1)}×#{stock_height.round(1)}mm) for material '#{material}'. Check dimensions and kerf settings."
+            raise StandardError, error_msg
+          end
           break
         end
       end

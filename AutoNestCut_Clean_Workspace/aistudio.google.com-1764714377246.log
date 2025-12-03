@@ -1,0 +1,67 @@
+00:31:17.358 m=Jn51xb:560 No applet drive id.
+(anonymous) @ m=Jn51xb:560
+00:31:21.523 editor.main.js:601 Could not create web worker(s). Falling back to loading web worker code in main thread, which might cause UI freezes. Please see https://github.com/microsoft/monaco-editor#faq
+o @ editor.main.js:601
+00:31:21.523 editor.main.js:601 wi
+o @ editor.main.js:601
+00:31:21.540 editor.main.js:601 wi
+o @ editor.main.js:601
+00:31:21.542 editor.main.js:601 wi
+o @ editor.main.js:601
+00:31:49.342 editor.main.js:601 wi
+o @ editor.main.js:601
+00:31:54.234 editor.main.js:122 Uncaught (in promise) Canceled: Canceled
+00:32:32.381 m=o5OUtc:219 Error while streaming response: _.uB: An internal error has occurred.
+    at m=o5OUtc:182:347
+    at m=_b:322:152
+    at c.J (m=_b:925:926)
+    at _.Gf.error (m=_b:920:311)
+    at _.Gf.J (m=_b:920:493)
+    at _.Gf.error (m=_b:920:311)
+    at Array.<anonymous> (m=o5OUtc:169:220)
+    at zz (m=_b:1794:191)
+    at m=_b:1794:115
+    at m=_b:1819:535
+(anonymous) @ m=o5OUtc:219
+00:32:32.387 alkalimakersuite-pa.clients6.google.com/$rpc/google.internal.alkali.applications.makersuite.v1.MakerSuiteService/CodeAssistant:1  Failed to load resource: net::ERR_QUIC_PROTOCOL_ERROR.QUIC_TOO_MANY_RTOS
+00:32:32.408 alkalimakersuite-pa.clients6.google.com/$rpc/google.internal.alkali.applications.makersuite.v1.MakerSuiteService/Log:1  Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+00:32:32.413 /apps/temp/1?showAss…rue&showCode=true:1 Uncaught (in promise) RpcError: Rpc failed due to xhr error. uri: https://alkalimakersuite-pa.clients6.google.com/$rpc/google.internal.alkali.applications.makersuite.v1.MakerSuiteService/Log, error code: 6, error:  [0]
+    at _.wz.<anonymous> (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1797:24)
+    at s6a (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1785:225)
+    at _.ca.dispatchEvent (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1783:381)
+    at B6a (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1788:429)
+    at D6a (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1790:318)
+    at _.wz.Ka (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1789:439)
+    at _.wz.c [as Ka] (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:2120:256)
+    at _.wz.Pa (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1789:403)
+AsyncStack
+    at O6a (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1795:239)
+    at _.i7a (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1820:651)
+    at https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1821:230
+    at new Promise (<anonymous>)
+    at https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1821:116
+    at https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:1019:539
+    at Generator.next (<anonymous>)
+    at https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:847:194
+    at new Promise (<anonymous>)
+    at sJa (https://www.gstatic.com/_/mss/boq-makersuite/_/js/k=boq-makersuite.MakerSuite.en_US.HU_mFGCYd_g.2018.O/am=IAI/d=1/excm=_b/ed=1/dg=0/br=1/wt=2/ujg=1/rs=AMOXD2-Fx3m0aVepkcg0vCJOAyG6q4j44Q/dti=1/m=_b:847:87)
+00:32:32.416 /_/MakerSuite/jserror?script=https%3A%2F%2Faistudio.google.com%2Fapps%2Ftemp%2F1%3FshowAssistant%3Dtrue%26showCode%3Dtrue&error=Rpc%20failed%20due%20to%20xhr%20error.%20uri%3A%20https%3A%2F%2Falkalimakersuite-pa.clients6.google.com%2F%24rpc%2Fgoogle.internal.alkali.applications.makersuite.v1.MakerSuiteService%2FLog%2C%20error%20code%3A%206%2C%20error%3A%20%20%5B0%5D&line=Not%20available:1  Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+00:32:35.025 play.google.com/log?format=json&hasfast=true&authuser=0:1  Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+00:35:42.570 editor.main.js:122 Uncaught (in promise) Canceled: Canceled
+00:36:17.757 m=Jn51xb:544 No prompt saver.
+(anonymous) @ m=Jn51xb:544
+00:36:36.065 editor.main.js:601 wi
+o @ editor.main.js:601
+01:00:02.141 editor.main.js:601 wi
+o @ editor.main.js:601
+01:00:09.132 editor.main.js:122 Uncaught (in promise) Canceled: Canceled
+01:19:18.640 editor.main.js:601 wi
+o @ editor.main.js:601
+01:19:26.165 editor.main.js:122 Uncaught (in promise) Canceled: Canceled
+01:19:37.487 (index):64 cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+(anonymous) @ (index):64
+01:25:29.393 (index):64 Failed to load 'blob:https://5urar86xfu153hqlj2e0orssfyr1yybnin85jh6w25mpno1ocj-h836671216.scf.usercontent.goog/dcf82182-44fe-4880-9398-01ef442ab0d3#toolbar=0&navpanes=0' as a plugin, because the frame into which the plugin is loading is sandboxed.
+pf @ (index):64
+01:25:35.037 (index):64 Failed to load 'blob:https://5urar86xfu153hqlj2e0orssfyr1yybnin85jh6w25mpno1ocj-h836671216.scf.usercontent.goog/67d2e725-3a02-4e69-936f-478b53ace2c6#toolbar=0&navpanes=0' as a plugin, because the frame into which the plugin is loading is sandboxed.
+MutationObserver.observe.attributes @ (index):64
+01:25:52.853 [Violation] Forced reflow while executing JavaScript took 32ms

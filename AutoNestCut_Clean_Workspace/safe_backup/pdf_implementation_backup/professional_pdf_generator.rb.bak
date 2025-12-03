@@ -1,0 +1,58 @@
+require 'json'
+require_relative '../util'
+require_relative '../config'
+
+module AutoNestCut
+  class ProfessionalPDFGenerator
+    
+    def initialize
+      @temp_html_file = nil
+    end
+    
+    def generate_professional_pdf(html_content_string, settings = {})
+      puts "DEBUG: Generating professional PDF with pre-generated HTML content"
+      
+      # Create temporary HTML file
+      temp_dir = File.join(Dir.tmpdir, 'autonestcut_pdf')
+      Dir.mkdir(temp_dir) unless Dir.exist?(temp_dir)
+      
+      timestamp = Time.now.strftime('%Y%m%d_%H%M%S')
+      @temp_html_file = File.join(temp_dir, "professional_report_#{timestamp}.html")
+      
+      begin
+        File.write(@temp_html_file, html_content_string, encoding: 'UTF-8')
+        puts "DEBUG: Professional HTML written to: #{@temp_html_file}"
+      rescue => e
+        puts "ERROR: Failed to write HTML file: #{e.message}"
+        return nil
+      end
+      
+      # Show PDF preview in browser
+      show_pdf_preview(@temp_html_file)
+      
+      @temp_html_file
+    end
+    
+    def show_pdf_preview(html_file_path)
+      # Convert to file:// URL for cross-platform compatibility
+      file_url = "file:///#{File.expand_path(html_file_path).gsub('\\', '/') }"
+      
+      puts "DEBUG: Opening PDF preview at: #{file_url}"
+      
+      # Open in default browser for PDF preview (non-blocking)
+      Thread.new do
+        begin
+          if Sketchup.platform == :platform_win
+            system("start \"\" \"#{file_url}\"")
+          elsif Sketchup.platform == :platform_osx
+            system("open \"#{file_url}\"")
+          else
+            system("xdg-open \"#{file_url}\"")
+          end
+        rescue => e
+          puts "DEBUG: Error opening browser: #{e.message}"
+        end
+      end
+    end
+  end
+end

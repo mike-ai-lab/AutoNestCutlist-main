@@ -19,6 +19,15 @@ module AutoNestCut
       end
     end
 
+    # Get user's Documents path
+    def self.documents_path
+      if Sketchup.platform == :platform_win
+        File.join(ENV['USERPROFILE'], 'Documents')
+      else
+        File.join(ENV['HOME'], 'Documents')
+      end
+    end
+
     # Add other compatibility methods here if needed, e.g.,
     # def self.load_json(file_path)
     #   # ...

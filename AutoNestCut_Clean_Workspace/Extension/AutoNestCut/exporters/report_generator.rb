@@ -1,5 +1,19 @@
+# filename: report_generator.rb
 require 'csv'
 require_relative '../util' # Ensure Util module is loaded
+
+# Safely require optional dependencies
+begin
+  require_relative 'professional_pdf_generator'
+rescue LoadError => e
+  puts "WARNING: professional_pdf_generator not available: #{e.message}"
+end
+
+begin
+  require_relative 'cut_sequence_generator'
+rescue LoadError => e
+  puts "WARNING: cut_sequence_generator not available: #{e.message}"
+end
 
 module AutoNestCut
   class ReportGenerator
@@ -120,11 +134,35 @@ module AutoNestCut
       # Calculate total project cost
       total_project_cost = unique_board_types.values.sum { |board| board[:total_cost] || 0 }
 
+      # Generate cut sequences with error handling
+      cut_sequences = []
+      begin
+        cut_generator = CutSequenceGenerator.new
+        cut_sequences = cut_generator.generate_cut_sequences(boards)
+      rescue => e
+        puts "WARNING: Cut sequence generation failed: #{e.message}"
+        cut_sequences = []
+      end
+      
+      # Edge banding summary generation removed (incomplete implementation)
+      
+      # Calculate usable offcuts with error handling
+      usable_offcuts = []
+      begin
+        usable_offcuts = calculate_usable_offcuts(boards)
+      rescue => e
+        puts "WARNING: Offcuts calculation failed: #{e.message}"
+        usable_offcuts = []
+      end
+      
       report_data = {
         parts_placed: parts_placed_on_boards,
         unique_part_types: unique_part_types_summary.values.sort_by { |p| p[:name] },
         unique_board_types: unique_board_types.values.sort_by { |b| b[:material] },
-        boards: boards_summary,
+        boards: boards_summary, # This contains per-board data, not unique types
+        cut_sequences: cut_sequences,
+
+        usable_offcuts: usable_offcuts,
         summary: {
           total_parts_instances: parts_placed_on_boards.length,
           total_unique_part_types: unique_part_types_summary.keys.length,
@@ -132,9 +170,13 @@ module AutoNestCut
           total_stock_area: overall_total_stock_area.round(precision),
           total_used_area: (overall_total_stock_area - total_waste_area).round(precision),
           total_waste_area: total_waste_area.round(precision),
+          total_waste_area_absolute: "#{(total_waste_area / (area_units == 'm2' ? 1000000 : window.areaFactors[area_units] || 1000000)).round(2)} #{area_units == 'm2' ? 'm²' : area_units}",
           overall_waste_percentage: overall_waste_percentage,
           overall_efficiency: (100.0 - overall_waste_percentage),
           total_project_cost: total_project_cost.round(2),
+          kerf_width: "#{(current_settings['kerf_width'] || 3.0).round(1)}mm",
+          project_name: current_settings['project_name'] || 'Untitled Project',
+          client_name: current_settings['client_name'] || '',
           currency: currency,
           units: units,
           precision: precision,
@@ -151,109 +193,562 @@ module AutoNestCut
       report_data
     end
     
-    # Removed deprecated get_unit_factor method, as per debug output it's in Util.rb
-
     def export_csv(filename, report_data)
-      # Use Util.format_dimension and Util.format_area for consistency in CSV
-      current_settings = Config.get_cached_settings
-      units = current_settings['units'] || 'mm'
-      precision = current_settings['precision'] || 1
-      area_units = current_settings['area_units'] || 'mm2'
-
-      # FIX: Ensure stock_materials is loaded from settings here
-      stock_materials = current_settings['stock_materials'] || {}
+      # Sanitize filename to prevent path traversal
+      safe_filename = File.basename(filename)
+      safe_path = File.join(Dir.tmpdir, safe_filename)
       
-      # Prepare a map for quick lookup of unique board types and their dimensions/prices
-      unique_board_types_map = {}
-      (report_data[:unique_board_types] || []).each do |bt|
-        unique_board_types_map[bt[:material]] = bt
-      end
-
-      CSV.open(filename, 'w') do |csv|
-        csv << ["UNIQUE PART TYPES SUMMARY"]
-        csv << ["Name", "Width(#{units})", "Height(#{units})", "Thickness(#{units})", "Material", "Grain Direction", "Edge Banding", "Total Quantity", "Total Area(#{area_units})"]
-        (report_data[:unique_part_types] || []).each do |part_type|
-          csv << [
-            part_type[:name].to_s,
-            AutoNestCut::Util.convert_units(part_type[:width] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part_type[:height] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part_type[:thickness] || 0, 'mm', units, precision),
-            part_type[:material].to_s,
-            part_type[:grain_direction].to_s,
-            part_type[:edge_banding].to_s,
-            (part_type[:total_quantity] || 0).to_i,
-            AutoNestCut::Util.convert_area_units(part_type[:total_area] || 0, 'mm2', area_units, precision) # Convert area
-          ]
+      File.open(safe_path, 'w') do |file|
+        # Get current settings for consistent formatting
+        current_settings = Config.get_cached_settings
+        units = current_settings['units'] || 'mm'
+        precision = current_settings['precision'] || 1
+        
+        file.puts "Name,Width (#{units}),Height (#{units}),Thickness (#{units}),Material,Grain,Edge Banding,Quantity,Total Area"
+        
+        parts = report_data[:unique_part_types] || []
+        parts.each do |part|
+          width = (part[:width] / (current_settings['unit_factors'] || {'mm' => 1})[units]).round(precision)
+          height = (part[:height] / (current_settings['unit_factors'] || {'mm' => 1})[units]).round(precision)
+          thickness = (part[:thickness] / (current_settings['unit_factors'] || {'mm' => 1})[units]).round(precision)
+          
+          line = "#{part[:name]},#{width},#{height},#{thickness},#{part[:material]},#{part[:grain_direction] || 'Any'},#{part[:edge_banding] || 'None'},#{part[:total_quantity]},#{part[:total_area]}"
+          file.puts line
         end
-        csv << []
-
-        csv << ["PARTS PLACED (DETAILED LIST)"]
-        csv << ["Unique ID", "Name", "Width(#{units})", "Height(#{units})", "Thickness(#{units})", "Material", "Area(#{area_units})", "Board#", "X Pos(#{units})", "Y Pos(#{units})", "Rotated", "Grain Direction", "Edge Banding", "Cost"]
-        (report_data[:parts_placed] || []).each do |part_instance|
-            material_info = stock_materials[part_instance[:material]] # Now `stock_materials` is correctly scoped
-            price_per_sheet = material_info ? (material_info['price'] || 0) : 0
+      end
+    end
+    
+    def export_interactive_html(report_data_json)
+      puts "DEBUG: Exporting interactive HTML report"
+      
+      begin
+        # Parse the JSON data
+        data = JSON.parse(report_data_json)
+        report_data = data['report']
+        boards_data = data['diagrams']
+        original_components = data['original_components'] || []
+        hierarchy_tree = data['hierarchy_tree'] || []
+        
+        # Get current settings
+        current_settings = Config.get_cached_settings
+        timestamp = Time.now.strftime("%Y-%m-%d %H:%M:%S")
+        
+        # Generate the complete HTML with embedded data and functionality
+        html_content = generate_interactive_html_content(report_data, boards_data, original_components, hierarchy_tree, current_settings, timestamp)
+        
+        # Save to file
+        model = Sketchup.active_model
+        model_name = File.basename(model.path, '.skp') if model.path && !model.path.empty?
+        model_name ||= 'AutoNestCut_Report'
+        
+        filename = "#{model_name}_Interactive_Report.html"
+        
+        # Use file dialog to let user choose location
+        file_path = UI.savepanel("Save Interactive HTML Report", nil, filename)
+        
+        if file_path
+          File.write(file_path, html_content, encoding: 'UTF-8')
+          puts "Interactive HTML report saved to: #{file_path}"
+          
+          # Open the file in default browser
+          if Sketchup.platform == :platform_win
+            system("start \"\" \"#{file_path}\"")
+          elsif Sketchup.platform == :platform_osx
+            system("open \"#{file_path}\"")
+          end
+          
+          UI.messagebox("Interactive HTML report exported successfully!\n\nFile saved to: #{file_path}")
+        end
+        
+      rescue => e
+        puts "ERROR: Failed to export interactive HTML: #{e.message}"
+        puts e.backtrace.join("\n")
+        UI.messagebox("Failed to export interactive HTML report: #{e.message}")
+      end
+    end
+    
+    private
+    
+    def generate_interactive_html_content(report_data, boards_data, original_components, hierarchy_tree, settings, timestamp)
+      # Read the base HTML, CSS, and JS files
+      ui_path = File.join(__dir__, '..', 'ui', 'html')
+      
+      # Read all required files
+      main_html = File.read(File.join(ui_path, 'main.html'))
+      style_css = File.read(File.join(ui_path, 'style.css'))
+      diagrams_style_css = File.read(File.join(ui_path, 'diagrams_style.css'))
+      resizer_css = File.read(File.join(ui_path, 'resizer_fix.css'))
+      diagrams_js = File.read(File.join(ui_path, 'diagrams_report.js'))
+      resizer_js = File.read(File.join(ui_path, 'resizer_fix.js'))
+      table_customization_js = File.read(File.join(ui_path, 'table_customization.js'))
+      
+      # Extract the body content from main.html (everything between <body> tags)
+      body_match = main_html.match(/<body[^>]*>(.*?)<\/body>/m)
+      body_content = body_match ? body_match[1] : main_html
+      
+      # Remove SketchUp-specific elements and modify for standalone use
+      body_content = clean_html_for_export(body_content)
+      
+      # Prepare the data as JSON
+      export_data = {
+        diagrams: boards_data,
+        report: report_data,
+        original_components: original_components,
+        hierarchy_tree: hierarchy_tree,
+        settings: settings,
+        timestamp: timestamp
+      }
+      
+      # Generate the complete standalone HTML
+      html_template = <<~HTML
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>AutoNestCut Interactive Report - #{settings['project_name'] || 'Untitled Project'}</title>
+            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+            <style>
+                #{style_css}
+                #{diagrams_style_css}
+                #{resizer_css}
+                
+                /* Export-specific styles */
+                .header-controls .action-buttons .tab-button:not(.report-action-btn) {
+                    display: none !important;
+                }
+                
+                .settings-btn {
+                    display: none !important;
+                }
+                
+                .tabs .tab-button:first-child {
+                    display: none !important;
+                }
+                
+                .header-content {
+                    text-align: center;
+                    width: 100%;
+                }
+                
+                .header {
+                    justify-content: center;
+                    padding: 20px;
+                }
+                
+                .export-info {
+                    background: #f0f9ff;
+                    border: 1px solid #0ea5e9;
+                    border-radius: 8px;
+                    padding: 12px 16px;
+                    margin: 16px;
+                    font-size: 14px;
+                    color: #0c4a6e;
+                }
+                
+                .export-info strong {
+                    color: #0369a1;
+                }
+                
+                /* Auto-show report tab */
+                #configTab {
+                    display: none !important;
+                }
+                
+                #reportTabContent {
+                    display: flex !important;
+                }
+                
+                .tabs .tab-button:last-child {
+                    background: #ffffff;
+                    color: #24292e;
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+                }
+                
+                /* Ensure proper layout for exported HTML */
+                body {
+                    height: 100vh;
+                    overflow: hidden;
+                }
+                
+                .container {
+                    height: calc(100vh - 200px);
+                    min-height: 600px;
+                }
+                
+                .diagrams-container {
+                    height: 100%;
+                    overflow-y: auto;
+                }
+                
+                .report-container {
+                    height: 100%;
+                    overflow-y: auto;
+                }
+                
+                #resizer {
+                    background: #d0d7de;
+                    cursor: col-resize;
+                    width: 8px;
+                    min-height: 100%;
+                    transition: background 0.2s;
+                }
+                
+                #resizer:hover {
+                    background: #8c959f;
+                }
+                
+                /* Responsive design for smaller screens */
+                @media (max-width: 768px) {
+                    .container {
+                        flex-direction: column;
+                        height: auto;
+                    }
+                    
+                    #resizer {
+                        display: none;
+                    }
+                    
+                    .diagrams-container,
+                    .report-container {
+                        flex: none;
+                        height: auto;
+                        min-height: 400px;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            #{body_content}
             
-            board_type_for_part = unique_board_types_map[part_instance[:material]]
-            board_width_mm = board_type_for_part ? board_type_for_part[:stock_width] : 2440.0
-            board_height_mm = board_type_for_part ? board_type_for_part[:stock_height] : 1220.0
-            board_area_mm2 = board_width_mm * board_height_mm
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+            
+            <script>
+                // Embedded data
+                const EMBEDDED_DATA = #{export_data.to_json};
+                
+                // Mock SketchUp interface for standalone operation
+                window.sketchup = {
+                    export_csv: function(data) {
+                        console.log('CSV export requested:', data);
+                        alert('CSV export is not available in the standalone report. Please use the original SketchUp extension.');
+                    },
+                    print_pdf: function(data) {
+                        console.log('PDF export requested');
+                        window.print();
+                    }
+                };
+                
+                function callRuby(method, args) {
+                    if (window.sketchup && window.sketchup[method]) {
+                        window.sketchup[method](args);
+                    } else {
+                        console.log('Ruby method called:', method, args);
+                    }
+                }
+                
+                // Initialize the report with embedded data
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Set up global settings from embedded data
+                    if (EMBEDDED_DATA.settings) {
+                        window.currentUnits = EMBEDDED_DATA.settings.units || 'mm';
+                        window.currentPrecision = EMBEDDED_DATA.settings.precision ?? 1;
+                        window.currentAreaUnits = EMBEDDED_DATA.settings.area_units || 'm2';
+                        window.defaultCurrency = EMBEDDED_DATA.settings.default_currency || 'USD';
+                    }
+                    
+                    // Initialize globals
+                    window.currencySymbols = window.currencySymbols || {
+                        'USD': '$', 'EUR': '€', 'GBP': '£', 'JPY': '¥', 'CAD': '$', 'AUD': '$',
+                        'CHF': 'CHF', 'CNY': '¥', 'SEK': 'kr', 'NZD': '$', 'SAR': 'SAR', 'AED': 'د.إ'
+                    };
+                    
+                    window.areaFactors = window.areaFactors || {
+                        'mm2': 1, 'cm2': 100, 'm2': 1000000, 'in2': 645.16, 'ft2': 92903.04
+                    };
+                    
+                    window.unitFactors = window.unitFactors || {
+                        'mm': 1, 'cm': 10, 'm': 1000, 'in': 25.4, 'ft': 304.8
+                    };
+                    
+                    // Load the report data
+                    if (typeof receiveData === 'function') {
+                        receiveData(EMBEDDED_DATA);
+                    }
+                    
+                    // Show report tab by default
+                    setTimeout(() => {
+                        showTab('report');
+                        
+                        // Initialize resizer
+                        if (typeof initResizer === 'function') {
+                            initResizer();
+                        }
+                    }, 100);
+                    
+                    // Add export info with project configuration
+                    const header = document.querySelector('.header');
+                    if (header) {
+                        const exportInfo = document.createElement('div');
+                        exportInfo.className = 'export-info';
+                        
+                        let projectInfo = '';
+                        if (EMBEDDED_DATA.settings.project_name && EMBEDDED_DATA.settings.project_name !== 'Untitled Project') {
+                            projectInfo += `<strong>Project:</strong> ${EMBEDDED_DATA.settings.project_name}<br>`;
+                        }
+                        if (EMBEDDED_DATA.settings.client_name) {
+                            projectInfo += `<strong>Client:</strong> ${EMBEDDED_DATA.settings.client_name}<br>`;
+                        }
+                        if (EMBEDDED_DATA.settings.prepared_by) {
+                            projectInfo += `<strong>Prepared by:</strong> ${EMBEDDED_DATA.settings.prepared_by}<br>`;
+                        }
+                        
+                        exportInfo.innerHTML = `
+                            <div style="text-align: center; margin-bottom: 8px;">
+                                <strong style="font-size: 16px; color: #0369a1;">AutoNestCut Interactive Report</strong><br>
+                                <span style="font-size: 12px; color: #64748b;">Generated on #{timestamp}</span>
+                            </div>
+                            ${projectInfo}
+                            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #bfdbfe; font-size: 12px; color: #64748b;">
+                                <strong>Settings:</strong> 
+                                Units: ${EMBEDDED_DATA.settings.units || 'mm'} | 
+                                Precision: ${EMBEDDED_DATA.settings.precision ?? 1} | 
+                                Currency: ${EMBEDDED_DATA.settings.default_currency || 'USD'} | 
+                                Kerf: ${EMBEDDED_DATA.settings.kerf_width || 3.0}mm
+                            </div>
+                        `;
+                        header.parentNode.insertBefore(exportInfo, header.nextSibling);
+                    }
+                });
+            </script>
+            
+            <script>
+                #{diagrams_js}
+            </script>
+            
+            <script>
+                #{resizer_js}
+            </script>
+            
+            <script>
+                #{table_customization_js}
+                
+                // Initialize table customization for exported HTML
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Delay initialization to ensure tables are rendered
+                    setTimeout(() => {
+                        if (typeof initTableCustomization === 'function') {
+                            initTableCustomization();
+                        }
+                        
+                        // Ensure all tables have proper IDs
+                        document.querySelectorAll('.table-with-controls table').forEach((table, idx) => {
+                            if (!table.id) {
+                                table.id = `exportedTable_${idx}`;
+                            }
+                        });
+                        
+                        // Re-initialize after report is loaded
+                        if (typeof reinitializeTableCustomization === 'function') {
+                            setTimeout(() => {
+                                reinitializeTableCustomization();
+                            }, 500);
+                        }
+                    }, 1000);
+                });
+            </script>
+            
+            <script>
+                // Additional export-specific functionality
+                
+                // Override export functions for standalone mode
+                function exportInteractiveHTML() {
+                    alert('You are already viewing the interactive HTML report!');
+                }
+                
+                function exportToPDF() {
+                    window.print();
+                }
+                
+                // Enhanced print styles
+                const printStyles = document.createElement('style');
+                printStyles.textContent = `
+                    @media print {
+                        .export-info { display: none; }
+                        .header-controls { display: none; }
+                        .report-header { display: none; }
+                        .table-controls { display: none; }
+                        .modal-overlay { display: none; }
+                        .table-customization-panel { display: none; }
+                        #resizer { display: none; }
+                        .container { display: block; }
+                        .diagrams-container, .report-container { 
+                            width: 100% !important;
+                            flex: none !important;
+                            page-break-inside: avoid;
+                        }
+                        .diagram-card { 
+                            page-break-inside: avoid;
+                            margin-bottom: 20px;
+                        }
+                        .table-with-controls {
+                            page-break-inside: avoid;
+                            margin-bottom: 20px;
+                        }
+                    }
+                `;
+                document.head.appendChild(printStyles);
+                
+                // Enhanced auto-scroll to diagram functionality with piece highlighting
+                function scrollToPieceDiagram(partId, boardNumber) {
+                    // Find the board diagram that contains this piece
+                    const boardIndex = boardNumber - 1;
+                    
+                    if (boardIndex < 0 || boardIndex >= (window.g_boardsData || []).length) {
+                        console.warn(`Board ${boardNumber} not found`);
+                        return;
+                    }
+                    
+                    const diagramContainer = document.getElementById('diagramsContainer');
+                    if (!diagramContainer) {
+                        console.warn('Diagrams container not found');
+                        return;
+                    }
+                    
+                    // Find the canvas for this board
+                    const diagrams = diagramContainer.querySelectorAll('.diagram-card');
+                    let targetCard = null;
+                    let targetCanvas = null;
+                    
+                    if (boardIndex < diagrams.length) {
+                        targetCard = diagrams[boardIndex];
+                        targetCanvas = targetCard.querySelector('canvas');
+                    }
+                    
+                    if (targetCard) {
+                        // Scroll the diagram card into view with smooth animation
+                        targetCard.scrollIntoView({ 
+                            behavior: 'smooth', 
+                            block: 'center',
+                            inline: 'nearest'
+                        });
+                        
+                        // Add visual highlight to the card
+                        targetCard.style.transition = 'all 0.3s ease';
+                        targetCard.style.boxShadow = '0 0 20px rgba(0, 124, 186, 0.5)';
+                        targetCard.style.transform = 'scale(1.02)';
+                        
+                        // Highlight the specific piece on the canvas if possible
+                        if (targetCanvas && targetCanvas.partData) {
+                            highlightPieceOnCanvas(targetCanvas, partId);
+                        }
+                        
+                        setTimeout(() => {
+                            targetCard.style.boxShadow = '';
+                            targetCard.style.transform = '';
+                        }, 3000);
+                    }
+                }
+                
+                // Highlight specific piece on canvas
+                function highlightPieceOnCanvas(canvas, partId) {
+                    if (!canvas.partData) return;
+                    
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Find the piece with matching ID
+                    for (let partData of canvas.partData) {
+                        const partLabel = String(partData.part.instance_id || partData.part.part_unique_id || '');
+                        if (partLabel === partId) {
+                            // Draw highlight border around the piece
+                            ctx.save();
+                            ctx.strokeStyle = '#ff6b35';
+                            ctx.lineWidth = 4;
+                            ctx.setLineDash([8, 4]);
+                            
+                            // Draw animated highlight
+                            let dashOffset = 0;
+                            const animateHighlight = () => {
+                                ctx.clearRect(partData.x - 6, partData.y - 6, partData.width + 12, partData.height + 12);
+                                
+                                // Redraw the piece (simplified)
+                                ctx.fillStyle = getMaterialColor(partData.part.material);
+                                ctx.fillRect(partData.x, partData.y, partData.width, partData.height);
+                                
+                                // Draw animated highlight
+                                ctx.lineDashOffset = dashOffset;
+                                ctx.strokeRect(partData.x - 2, partData.y - 2, partData.width + 4, partData.height + 4);
+                                
+                                dashOffset += 0.5;
+                                if (dashOffset < 50) {
+                                    requestAnimationFrame(animateHighlight);
+                                } else {
+                                    // Redraw canvas normally
+                                    if (canvas.drawCanvas) {
+                                        canvas.drawCanvas();
+                                    }
+                                }
+                            };
+                            
+                            animateHighlight();
+                            ctx.restore();
+                            break;
+                        }
+                    }
+                }
+                
+                // Make scrollToPieceDiagram globally available
+                window.scrollToPieceDiagram = scrollToPieceDiagram;
+            </script>
+        </body>
+        </html>
+      HTML
+      
+      html_template
+    end
+    
+    def clean_html_for_export(html_content)
+      # Remove SketchUp-specific buttons and elements
+      html_content = html_content.gsub(/<button[^>]*onclick="processNesting\(\)"[^>]*>.*?<\/button>/m, '')
+      html_content = html_content.gsub(/<button[^>]*onclick="refreshConfiguration\(\)"[^>]*>.*?<\/button>/m, '')
+      html_content = html_content.gsub(/<button[^>]*onclick="window\.close\(\)"[^>]*>.*?<\/button>/m, '')
+      
+      # Keep only report-related action buttons
+      # The CSS will hide configuration buttons, so we don't need to remove them here
+      
+      html_content
+    end
+    
+    private
+    
 
-            part_area_mm2 = (part_instance[:width] || 0) * (part_instance[:height] || 0)
-            part_cost = board_area_mm2 > 0 ? (part_area_mm2 / board_area_mm2 * price_per_sheet) : 0
-
-            csv << [
-            part_instance[:part_unique_id].to_s,
-            part_instance[:name].to_s,
-            AutoNestCut::Util.convert_units(part_instance[:width] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part_instance[:height] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part_instance[:thickness] || 0, 'mm', units, precision),
-            part_instance[:material].to_s,
-            AutoNestCut::Util.convert_area_units(part_instance[:area] || 0, 'mm2', area_units, precision),
-            (part_instance[:board_number] || 0).to_i,
-            AutoNestCut::Util.convert_units(part_instance[:position_x] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part_instance[:position_y] || 0, 'mm', units, precision),
-            part_instance[:rotated].to_s,
-            part_instance[:grain_direction].to_s,
-            part_instance[:edge_banding].to_s,
-            # Use the new Util.format_price if MaterialsDatabase.format_price is not available
-            AutoNestCut::Util.format_price(part_cost, report_data[:summary][:currency])
-          ]
-        end
-        csv << []
-
-        csv << ["BOARDS SUMMARY"]
-        csv << ["Material", "Dimensions (#{units})", "Count", "Total Area (#{area_units})", "Price/Sheet", "Total Cost"]
-        (report_data[:unique_board_types] || []).each do |board_type|
-          stock_width_display = AutoNestCut::Util.convert_units(board_type[:stock_width] || 0, 'mm', units, precision)
-          stock_height_display = AutoNestCut::Util.convert_units(board_type[:stock_height] || 0, 'mm', units, precision)
-          dimensions_display = "#{stock_width_display} x #{stock_height_display}"
+    
+    def calculate_usable_offcuts(boards)
+      offcuts = []
+      
+      boards.each_with_index do |board, index|
+        # Calculate remaining area after parts placement
+        used_area = board.parts_on_board.sum(&:area)
+        remaining_area = board.total_area - used_area
+        
+        # Only consider significant offcuts (>0.01 m²)
+        if remaining_area > 10000 # 10000 mm² = 0.01 m²
+          # Estimate usable dimensions (simplified) with division by zero protection
+          estimated_width = [(board.stock_width * 0.8).round(0), 100].max # Minimum 100mm width
+          estimated_height = estimated_width > 0 ? (remaining_area / estimated_width).round(0) : 0
           
-          board_currency_symbol = AutoNestCut::Util.format_price(0, board_type[:currency] || report_data[:summary][:currency]).match(/(\D+)/)&.captures&.first || ''
-          
-          csv << [
-            board_type[:material].to_s,
-            dimensions_display,
-            (board_type[:count] || 0).to_i,
-            AutoNestCut::Util.convert_area_units(board_type[:total_area] || 0, 'mm2', area_units, precision),
-            "#{board_currency_symbol}#{'%.2f' % (board_type[:price_per_sheet] || 0).to_f}",
-            "#{board_currency_symbol}#{'%.2f' % (board_type[:total_cost] || 0).to_f}"
-          ]
+          offcuts << {
+            board_number: index + 1,
+            material: board.material,
+            estimated_dimensions: "#{estimated_width} x #{estimated_height}mm",
+            area: remaining_area.round(0),
+            area_m2: (remaining_area / 1000000).round(3)
+          }
         end
-        csv << []
-
-        summary = report_data[:summary] || {}
-        csv << ["OVERALL SUMMARY"]
-        csv << ["Total Parts Instances", (summary[:total_parts_instances] || 0).to_i]
-        csv << ["Total Unique Part Types", (summary[:total_unique_part_types] || 0).to_i]
-        csv << ["Total Boards", (summary[:total_boards] || 0).to_i]
-        csv << ["Total Stock Area (#{area_units})", AutoNestCut::Util.convert_area_units(summary[:total_stock_area] || 0, 'mm2', area_units, precision)]
-        csv << ["Total Used Area (#{area_units})", AutoNestCut::Util.convert_area_units(summary[:total_used_area] || 0, 'mm2', area_units, precision)]
-        csv << ["Total Waste Area (#{area_units})", AutoNestCut::Util.convert_area_units(summary[:total_waste_area] || 0, 'mm2', area_units, precision)]
-        csv << ["Overall Waste %", (summary[:overall_waste_percentage] || 0).to_f.round(precision)]
-        csv << ["Overall Efficiency %", (100.0 - (summary[:overall_waste_percentage] || 0)).to_f.round(precision)]
-        # Use the new Util.format_price if MaterialsDatabase.format_price is not available
-        csv << ["Total Project Cost", AutoNestCut::Util.format_price(summary[:total_project_cost] || 0, summary[:currency])]
       end
+      
+      offcuts
     end
 
     def self.generate_scheduled_report(filters, format)
@@ -295,7 +790,7 @@ module AutoNestCut
       when 'json'
         report_data.to_json
       when 'pdf'
-        generate_pdf_data(report_data)
+        generate_pdf_data(report_data, boards)
       else
         report_data.to_json
       end
@@ -316,36 +811,61 @@ module AutoNestCut
     def self.generate_csv_data(report_data)
       csv_string = ""
       CSV.generate(csv_string) do |csv|
-        # Use Util.format_dimension and Util.format_area for consistency in CSV
-        current_settings = Config.get_cached_settings
-        units = current_settings['units'] || 'mm'
-        precision = current_settings['precision'] || 1
-        area_units = current_settings['area_units'] || 'mm2'
-
         csv << ["UNIQUE PART TYPES SUMMARY"]
-        csv << ["Name", "Width(#{units})", "Height(#{units})", "Thickness(#{units})", "Material", "Quantity", "Total Area(#{area_units})"]
+        csv << ["Name", "Width (mm)", "Height (mm)", "Thickness (mm)", "Material", "Quantity", "Total Area (mm2)"]
         (report_data[:unique_part_types] || []).each do |part|
           csv << [
-            part[:name],
-            AutoNestCut::Util.convert_units(part[:width] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part[:height] || 0, 'mm', units, precision),
-            AutoNestCut::Util.convert_units(part[:thickness] || 0, 'mm', units, precision),
-            part[:material],
-            part[:total_quantity],
-            AutoNestCut::Util.convert_area_units(part[:total_area] || 0, 'mm2', area_units, precision)
+            part[:name].to_s,
+            (part[:width] || 0).to_f.round(2),
+            (part[:height] || 0).to_f.round(2),
+            (part[:thickness] || 0).to_f.round(2),
+            part[:material].to_s,
+            (part[:total_quantity] || 0).to_i,
+            (part[:total_area] || 0).to_f.round(2)
           ]
         end
+        
+        csv << []
+        csv << ["SUMMARY"]
+        summary = report_data[:summary] || {}
+        csv << ["Total Parts", (summary[:total_parts_instances] || 0).to_i]
+        csv << ["Total Boards", (summary[:total_boards] || 0).to_i]
+        currency_symbol = case (summary[:currency] || 'USD')
+                         when 'USD' then '$'
+                         when 'EUR' then '€'
+                         when 'GBP' then '£'
+                         when 'SAR' then 'SAR '
+                         when 'AED' then 'د.إ '
+                         else (summary[:currency] || 'USD') + ' '
+                         end
+        csv << ["Total Cost", "#{currency_symbol}#{('%.2f' % (summary[:total_project_cost] || 0).to_f)}"]
       end
       csv_string
     end
     
-    def self.generate_pdf_data(report_data)
-      # Simple text-based PDF content
-      content = "AutoNestCut Report\n\n"
-      content += "Total Parts: #{report_data[:summary][:total_parts_instances]}\n"
-      content += "Total Boards: #{report_data[:summary][:total_boards]}\n"
-      content += "Efficiency: #{report_data[:summary][:overall_efficiency]}%\n"
-      content
+    def self.generate_pdf_data(report_data, boards)
+      pdf_generator = ProfessionalPDFGenerator.new
+      
+      # The professional generator needs a slightly different structure for boards_data
+      boards_data = boards.map do |board|
+        {
+          stock_width: board.stock_width,
+          stock_height: board.stock_height,
+          efficiency_percentage: board.efficiency_percentage,
+          material: board.material,
+          parts: board.parts_on_board.map do |part|
+            {
+              name: part.name,
+              width: part.width,
+              height: part.height,
+              edge_banding: part.edge_banding,
+              grain_direction: part.grain_direction
+            }
+          end
+        }
+      end
+
+      pdf_generator.generate_professional_pdf(report_data, boards_data)
     end
   end
 end

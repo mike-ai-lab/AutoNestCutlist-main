@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painting Scope Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: 'var(--primary-color, #4f46e5)',
+              secondary: 'var(--secondary-color, #06b6d4)',
+              accent: 'var(--accent-color, #ec4899)',
+              neutral: 'var(--neutral-color, #6b7280)',
+              'base-100': 'var(--base-100-color, #ffffff)',
+              'base-200': 'var(--base-200-color, #f3f4f6)',
+              'base-300': 'var(--base-300-color, #e5e7eb)',
+            },
+            animation: {
+              'spin-slow': 'spin 3s linear infinite',
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      :root {
+        --primary-color: #0052cc; /* Atlassian Blue */
+        --secondary-color: #FFAB00; /* Atlassian Yellow */
+        --accent-color: #DE350B; /* Atlassian Red */
+        --neutral-color: #5E6C84; /* Atlassian Neutral Text */
+        --base-100-color: #FFFFFF;
+        --base-200-color: #F4F5F7; /* Atlassian Light Background */
+        --base-300-color: #EBECF0; /* Atlassian Border */
+      }
+      /* Professional scrollbar styling matching extension */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--base-200-color);
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--neutral-color);
+        border-radius: 4px;
+        border: 1px solid var(--base-300-color);
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--primary-color);
+      }
+      
+      /* Cohesive scrolling for main layout */
+      .cohesive-scroll-container {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      
+      .cohesive-scroll-panel {
+        overflow-y: visible !important;
+        overflow-x: hidden !important;
+      }
+      
+      /* Professional Inter font override */
+      * {
+        font-family: 'Inter', sans-serif !important;
+      }
+    </style>
+
+<link rel="stylesheet" href="/index.css">
+    <link rel="stylesheet" href="/professional-style.css">
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.1.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.1.0/",
+    "react/": "https://esm.sh/react@^19.1.0/",
+    "file-saver": "https://esm.sh/file-saver@^2.0.5",
+    "@google/genai": "https://esm.sh/@google/genai@^1.4.0",
+    "jspdf": "https://esm.sh/jspdf@^2.5.1",
+    "marked": "https://esm.sh/marked@^13.0.2",
+    "dompurify": "https://esm.sh/dompurify@^3.1.6"
+  }
+}
+</script>
+  <script type="module" crossorigin src="/assets/index-Cp6jWFQY.js"></script>
+</head>
+  <body class="bg-base-200">
+    <div id="root"></div>
+  </body>
+</html>

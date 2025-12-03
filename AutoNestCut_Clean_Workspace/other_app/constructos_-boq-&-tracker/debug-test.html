@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ZIP Test</title>
+    <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+    <h1>ZIP Processing Test</h1>
+    <input type="file" id="fileInput" accept=".zip">
+    <div id="output"></div>
+    
+    <script>
+        document.getElementById('fileInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            const output = document.getElementById('output');
+            output.innerHTML = 'Processing...';
+            
+            try {
+                const zip = new JSZip();
+                const zipContent = await zip.loadAsync(file);
+                
+                const entries = Object.entries(zipContent.files);
+                output.innerHTML = `<h3>Found ${entries.length} entries:</h3>`;
+                
+                for (const [path, entry] of entries) {
+                    if (!entry.dir) {
+                        try {
+                            const blob = await entry.async('blob');
+                            output.innerHTML += `<p>${path} - ${blob.size} bytes</p>`;
+                        } catch (err) {
+                            output.innerHTML += `<p>${path} - ERROR: ${err.message}</p>`;
+                        }
+                    }
+                }
+            } catch (error) {
+                output.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

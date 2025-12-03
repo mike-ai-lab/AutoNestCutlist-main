@@ -56,18 +56,38 @@ module AutoNestCut
 
       @material = detected_material || 'No Material'
       
-      # Get grain direction from attribute dictionaries on the DEFINITION
-      # Attribute dictionaries are typically on the definition, not instance for part properties
-      @grain_direction = definition.attribute_dictionaries && 
-                         (definition.attribute_dictionaries["AutoNestCut"]&.[]("grain_direction") ||
-                          definition.attribute_dictionaries["DynamicAttributes"]&.[]("grain_direction")) || 
-                         'Any' # Default to 'Any'
+      # Get grain direction from attribute dictionaries (check instance first, then definition)
+      @grain_direction = 'Any' # Default
+      if component_definition_or_instance.is_a?(Sketchup::ComponentInstance)
+        # Check instance attributes first
+        @grain_direction = component_definition_or_instance.get_attribute('AutoNestCut', 'grain_direction') ||
+                          component_definition_or_instance.get_attribute('DynamicAttributes', 'grain_direction') ||
+                          @grain_direction
+      end
+      # Check definition attributes if not found on instance
+      if @grain_direction == 'Any'
+        @grain_direction = definition.get_attribute('AutoNestCut', 'grain_direction') ||
+                          definition.get_attribute('DynamicAttributes', 'grain_direction') ||
+                          'Any'
+      end
       
-      # Get edge banding from attribute dictionaries on the DEFINITION
-      @edge_banding = definition.attribute_dictionaries && 
-                      (definition.attribute_dictionaries["AutoNestCut"]&.[]("edge_banding") ||
-                       definition.attribute_dictionaries["DynamicAttributes"]&.[]("edge_banding")) || 
-                      'None' # Default to 'None'
+      # Get edge banding from attribute dictionaries (check instance first, then definition)
+      edge_banding_raw = 'None' # Default
+      if component_definition_or_instance.is_a?(Sketchup::ComponentInstance)
+        # Check instance attributes first
+        edge_banding_raw = component_definition_or_instance.get_attribute('AutoNestCut', 'edge_banding') ||
+                          component_definition_or_instance.get_attribute('DynamicAttributes', 'edge_banding') ||
+                          edge_banding_raw
+      end
+      # Check definition attributes if not found on instance
+      if edge_banding_raw == 'None'
+        edge_banding_raw = definition.get_attribute('AutoNestCut', 'edge_banding') ||
+                          definition.get_attribute('DynamicAttributes', 'edge_banding') ||
+                          'None'
+      end
+      
+      # Parse edge banding specification (format: "PVC_White:top,bottom" or "PVC_White" for all edges)
+      @edge_banding = parse_edge_banding(edge_banding_raw)
       
       # Get texture data from the definition's material if it exists, for rendering purposes
       # Use the material ultimately assigned to the part.
@@ -128,6 +148,28 @@ module AutoNestCut
       false
     end
 
+    def get_edge_banding_summary
+      return { type: 'None', edges: [], total_length: 0 } if @edge_banding[:type] == 'None'
+      
+      edges_with_lengths = []
+      total_length = 0
+      
+      @edge_banding[:edges].each do |edge|
+        length = case edge
+                when 'top', 'bottom' then @width
+                when 'left', 'right' then @height
+                end
+        edges_with_lengths << { edge: edge, length: length.round(2) }
+        total_length += length
+      end
+      
+      {
+        type: @edge_banding[:type],
+        edges: edges_with_lengths,
+        total_length: total_length.round(2)
+      }
+    end
+
     def to_h
       {
         name: @name,
@@ -137,6 +179,7 @@ module AutoNestCut
         material: @material,
         grain_direction: @grain_direction,
         edge_banding: @edge_banding,
+        edge_banding_summary: get_edge_banding_summary,
         area: area.round(2),
         x: @x.round(2),
         y: @y.round(2),
@@ -144,6 +187,23 @@ module AutoNestCut
         instance_id: @instance_id,
         texture_data: @texture_data # Include texture_data in hash
       }
+    end
+
+    private
+
+    def parse_edge_banding(raw_value)
+      return { type: 'None', edges: [] } if raw_value.nil? || raw_value == 'None'
+      
+      parts = raw_value.split(':')
+      type = parts[0] || 'PVC_White'
+      
+      if parts.length > 1
+        edges = parts[1].split(',').map(&:strip)
+      else
+        edges = ['top', 'bottom', 'left', 'right'] # Default to all edges
+      end
+      
+      { type: type, edges: edges }
     end
   end
 end

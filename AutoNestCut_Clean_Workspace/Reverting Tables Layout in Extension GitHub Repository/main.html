@@ -742,7 +742,7 @@
                 printBtn.addEventListener('click', (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    exportToPDF();
+                    triggerRubyPdfExport();
                 });
             }
             
@@ -782,15 +782,13 @@
             exportButtonsInitialized = true;
         }
         
-        function exportToPDF() {
-            // Create professional PDF layout
-            const originalContent = document.body.innerHTML;
+        function generatePdfHtmlContent() {
             const reportData = g_reportData;
             const boardsData = g_boardsData;
             
             if (!reportData || !boardsData) {
                 alert('No report data available for PDF export.');
-                return;
+                return null;
             }
             
             const reportUnits = currentUnits || 'mm';
@@ -799,7 +797,7 @@
             const currencySymbol = currencySymbols[currency] || currency;
             const currentAreaUnitLabel = getAreaUnitLabel();
             
-            const pdfContent = `
+            return `
             <div style="font-family: Arial, sans-serif; max-width: 210mm; margin: 0 auto; padding: 20mm; background: white; color: black;">
                 <!-- Header -->
                 <div style="text-align: center; border-bottom: 3px solid #007cba; padding-bottom: 20px; margin-bottom: 30px;">
