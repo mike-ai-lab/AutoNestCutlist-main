@@ -18,30 +18,29 @@ rescue LoadError => e
   puts "Warning: Could not load licensing system: #{e.message}"
 end
 
-# Core extension files
-require_relative 'compatibility'
-require_relative 'materials_database'
-require_relative 'config'
-require_relative 'models/part'
-require_relative 'models/board'
-require_relative 'models/facade_surface'
-require_relative 'models/cladding_preset'
-require_relative 'processors/model_analyzer'
-require_relative 'processors/nester'
-require_relative 'processors/facade_analyzer'
-require_relative 'processors/component_cache'
-
-require_relative 'ui/dialog_manager'
-require_relative 'ui/progress_dialog'
-require_relative 'processors/async_processor'
-require_relative 'exporters/diagram_generator'
-require_relative 'exporters/report_generator'
-require_relative 'exporters/facade_reporter'
-require_relative 'scheduler'
-require_relative 'supabase_client'
-require_relative 'util'
-
 module AutoNestCut
+  # Core extension files
+  require_relative 'compatibility'
+  require_relative 'materials_database'
+  require_relative 'config'
+  require_relative 'models/part'
+  require_relative 'models/board'
+  require_relative 'models/facade_surface'
+  require_relative 'models/cladding_preset'
+  require_relative 'processors/model_analyzer'
+  require_relative 'processors/nester'
+  require_relative 'processors/facade_analyzer'
+  require_relative 'processors/component_cache'
+
+  require_relative 'ui/dialog_manager'
+  require_relative 'ui/progress_dialog'
+  require_relative 'processors/async_processor'
+  require_relative 'exporters/diagram_generator'
+  require_relative 'exporters/report_generator'
+  require_relative 'exporters/facade_reporter'
+  require_relative 'scheduler'
+  require_relative 'supabase_client'
+  require_relative 'util'
 
   # Utility method for cache-busting HTML dialogs
   def self.set_html_with_cache_busting(dialog, html_file_path)
@@ -70,11 +69,11 @@ module AutoNestCut
     dialog.set_html(html_content)
   end
 
-  # Define constants for the extension (good practice for registration)
-  EXTENSION_NAME = 'Auto Nest Cut'.freeze
-  EXTENSION_VERSION = '1.0.0'.freeze # Placeholder, update as needed
-  EXTENSION_DESCRIPTION = 'Automated nesting and cut list generation for sheet goods.'.freeze
-  EXTENSION_CREATOR = 'Muhamad Shkeir'.freeze # Assuming creator from email
+  EXTENSION_NAME = 'Auto Nest Cut'.freeze unless defined?(EXTENSION_NAME)
+  EXTENSION_VERSION = '1.0.0'.freeze unless defined?(EXTENSION_VERSION)
+  EXTENSION_BUILD = '20250119_1445'.freeze unless defined?(EXTENSION_BUILD)
+  EXTENSION_DESCRIPTION = 'Automated nesting and cut list generation for sheet goods.'.freeze unless defined?(EXTENSION_DESCRIPTION)
+  EXTENSION_CREATOR = 'Muhamad Shkeir'.freeze unless defined?(EXTENSION_CREATOR)
 
   # Get the path to the current directory where this file resides
   PATH_ROOT = File.dirname(__FILE__).freeze
@@ -277,48 +276,36 @@ module AutoNestCut
   end
 
   def self.setup_ui
-    unless file_loaded?("#{__FILE__}-ui")
-      # Create main menu
-      menu = UI.menu('Extensions')
-      autonest_menu = menu.add_submenu(EXTENSION_NAME) # Use constant for name
+    # Create main menu
+    menu = UI.menu('Extensions')
+    autonest_menu = menu.add_submenu(EXTENSION_NAME)
 
-      # Call the renamed primary function
-      autonest_menu.add_item('Generate Cut List') { run_extension_feature }
+    autonest_menu.add_item('Generate Cut List') { run_extension_feature }
+    autonest_menu.add_separator
+    autonest_menu.add_item('Documentation - How to...') { AutoNestCut.show_documentation }
+
+    # Add license menu if licensing system is available
+    if defined?(AutoNestCut::LicenseDialog)
       autonest_menu.add_separator
-      autonest_menu.add_item('Documentation - How to...') { AutoNestCut.show_documentation }
-
-      # Add license menu if licensing system is available
-      if defined?(AutoNestCut::LicenseDialog)
-        autonest_menu.add_separator
-        autonest_menu.add_item('Purchase License') { AutoNestCut.open_purchase_page }
-        autonest_menu.add_item('License Info') { AutoNestCut::LicenseDialog.show }
-        autonest_menu.add_item('Trial Status') { AutoNestCut::LicenseDialog.show_trial_status }
-      else
-        puts "⚠️ LicenseDialog not defined"
-      end
-
-      # Create toolbar with icon
-      toolbar = UI::Toolbar.new(EXTENSION_NAME) # Use constant for name
-      # Call the renamed primary function
-      cmd = UI::Command.new(EXTENSION_NAME) { run_extension_feature }
-      cmd.tooltip = 'Generate optimized cut lists and nesting diagrams for sheet goods'
-      cmd.status_bar_text = 'AutoNestCut - Automated nesting for sheet goods'
-
-      # Set icons for toolbar
-      icon_path = File.join(__dir__, 'resources', 'icon.png')
-      if File.exist?(icon_path)
-        cmd.small_icon = icon_path
-        cmd.large_icon = icon_path
-        puts "✅ AutoNestCut icon loaded: #{icon_path}"
-      else
-        puts "⚠️ AutoNestCut icon not found: #{icon_path}"
-      end
-
-      toolbar.add_item(cmd)
-      toolbar.show
-
-      file_loaded("#{__FILE__}-ui")
+      autonest_menu.add_item('Purchase License') { AutoNestCut.open_purchase_page }
+      autonest_menu.add_item('License Info') { AutoNestCut::LicenseDialog.show }
+      autonest_menu.add_item('Trial Status') { AutoNestCut::LicenseDialog.show_trial_status }
     end
+
+    # Create toolbar
+    toolbar = UI::Toolbar.new(EXTENSION_NAME)
+    cmd = UI::Command.new(EXTENSION_NAME) { run_extension_feature }
+    cmd.tooltip = 'Generate optimized cut lists and nesting diagrams for sheet goods'
+    cmd.status_bar_text = 'AutoNestCut - Automated nesting for sheet goods'
+
+    icon_path = File.join(__dir__, 'resources', 'icon.png')
+    if File.exist?(icon_path)
+      cmd.small_icon = icon_path
+      cmd.large_icon = icon_path
+    end
+
+    toolbar.add_item(cmd)
+    toolbar.show
   end
 
   # Scheduler timer removed - feature was non-functional
@@ -366,23 +353,18 @@ module AutoNestCut
   end
 
   # Module initialization
-  unless defined?(@@loaded)
-    @@loaded = true
-    timestamp = Time.now.strftime("%H:%M:%S")
-    puts "✅ AutoNestCut Module Loaded [#{timestamp}]"
+  timestamp = Time.now.strftime("%H:%M:%S")
+  puts "✅ AutoNestCut Module Loaded [#{timestamp}] - Build: #{EXTENSION_BUILD}"
+  
+  setup_ui
+  
+  if defined?(AutoNestCut::LicenseManager) && defined?(AutoNestCut::TrialManager)
+    unless AutoNestCut::LicenseManager.has_valid_license?
+      AutoNestCut::LicenseManager.check_existing_trial(false)
+    end
     
-    unless defined?(AutoNestCutPowerLoader)
-      setup_ui
-      
-      if defined?(AutoNestCut::LicenseManager) && defined?(AutoNestCut::TrialManager)
-        unless AutoNestCut::LicenseManager.has_valid_license?
-          AutoNestCut::LicenseManager.check_existing_trial(false)
-        end
-        
-        if AutoNestCut::TrialManager.trial_active?
-          AutoNestCut::TrialManager.start_trial_countdown
-        end
-      end
+    if AutoNestCut::TrialManager.trial_active?
+      AutoNestCut::TrialManager.start_trial_countdown
     end
   end
 

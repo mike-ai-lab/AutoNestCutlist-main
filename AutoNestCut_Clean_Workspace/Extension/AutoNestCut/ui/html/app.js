@@ -1,3 +1,4 @@
+// AutoNestCut Configuration UI - Build 20250119_1445
 let currentSettings = {};
 let partsData = {};
 let modelMaterials = []; // Not explicitly used but kept for context.
@@ -90,38 +91,36 @@ function getAreaUnitLabel() {
 
 
 function receiveInitialData(data) {
+    console.log('=== BUILD 20250119_1445 ===');
     console.log('Received initial data:', data);
+    console.log('Parts by material:', data.parts_by_material);
     currentSettings = data.settings;
     partsData = data.parts_by_material;
     window.hierarchyTree = data.hierarchy_tree || [];
     
-    // Load global settings from backend
     defaultCurrency = currentSettings.default_currency || 'USD';
     currentUnits = currentSettings.units || 'mm';
     currentPrecision = currentSettings.precision !== undefined ? currentSettings.precision : 1;
-    currentAreaUnits = currentSettings.area_units || 'm2'; // New: initialize area units
+    currentAreaUnits = currentSettings.area_units || 'm2';
     
     populateSettings();
+    updateComponentsList(data.original_components || []);
     displayPartsPreview();
     updateUnitLabels();
     
-    // Auto-display parts preview on extension load (no manual "Refresh selection" click)
     setTimeout(() => {
         if (typeof displayPartsPreview === 'function') {
             displayPartsPreview();
         }
     }, 100);
     
-    // Update report if it exists
     if (window.currentReportData || window.g_reportData) {
         if (window.renderReport) window.renderReport();
         if (window.renderDiagrams) window.renderDiagrams();
     }
 
-    // Ensure initial 'used only' filter is applied visually and functionally
     const foldToggleBtn = document.getElementById('foldToggle');
     if (foldToggleBtn) {
-        // Force the visual state and filtering
         if (showOnlyUsed) {
             foldToggleBtn.classList.add('active');
             foldToggleBtn.querySelector('.visually-hidden').textContent = 'Show All Materials';
@@ -130,7 +129,7 @@ function receiveInitialData(data) {
             foldToggleBtn.querySelector('.visually-hidden').textContent = 'Show Used Only';
         }
     }
-    displayMaterials(); // Re-display materials with correct initial filter state
+    displayMaterials();
 }
 
 function addMaterial() {
@@ -387,13 +386,15 @@ function displayPartsPreview() {
 
     Object.keys(partsData).forEach(material => {
         const parts = partsData[material] || [];
+        console.log(`Material: ${material}, Parts:`, parts);
+        const partsCount = Array.isArray(parts) ? parts.length : 0;
         const card = document.createElement('div');
         card.className = 'parts-card';
         const titleContainer = document.createElement('div');
         titleContainer.className = 'parts-card-title';
         
         const titleText = document.createElement('span');
-        titleText.textContent = `${material} (${parts.length} parts)`;
+        titleText.textContent = `${material} (${partsCount} parts)`;
         
         const copyBtn = document.createElement('button');
         copyBtn.className = 'icon-btn';
@@ -509,7 +510,7 @@ function exportDatabase() {
 function toggleFold() {
     showOnlyUsed = !showOnlyUsed;
     const button = document.getElementById('foldToggle');
-    const visuallyHiddenSpan = button.querySelector('.visually-hidden'); // Get the span inside
+    const visuallyHiddenSpan = button.querySelector('.visually-hidden');
 
     if (showOnlyUsed) {
         button.classList.add('active');
@@ -591,50 +592,7 @@ function showError(message) {
     });
 }
 
-// Resizer functionality
-let resizerInitialized = false;
 
-function initResizer() {
-    if (resizerInitialized) return;
-    
-    const resizer = document.getElementById('resizer');
-    const leftSide = document.getElementById('diagramsContainer');
-    const rightSide = document.getElementById('reportContainer');
-    
-    if (!resizer || !leftSide || !rightSide) return;
-    
-    let isResizing = false;
-    
-    resizer.addEventListener('mousedown', (e) => {
-        isResizing = true;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-    });
-    
-    document.addEventListener('mousemove', (e) => {
-        if (!isResizing) return;
-        
-        const container = document.querySelector('.container');
-        const containerRect = container.getBoundingClientRect();
-        const newLeftWidth = e.clientX - containerRect.left;
-        const totalWidth = containerRect.width;
-        
-        if (newLeftWidth > 300 && totalWidth - newLeftWidth > 400) {
-            leftSide.style.flex = `0 0 ${newLeftWidth}px`;
-            rightSide.style.flex = `1 1 auto`;
-        }
-    });
-    
-    document.addEventListener('mouseup', () => {
-        if (isResizing) {
-            isResizing = false;
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-        }
-    });
-    
-    resizerInitialized = true;
-}
 
 function updateUnits() {
     const select = document.getElementById('settingsUnits');
@@ -834,7 +792,7 @@ window.addEventListener('load', function() {
     defaultCurrency = 'USD';
     
     callRuby('ready');
-    setTimeout(initResizer, 100);
+    // Resizer is initialized by resizer_fix.js
 
     const foldToggleBtn = document.getElementById('foldToggle');
     if (foldToggleBtn) {

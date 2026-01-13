@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>AutoNestCut</title>
+    <title>AutoNestCut - Build 20250119_1445</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="diagrams_style.css">
@@ -177,6 +177,32 @@
                             </label>
                         </div>
                     </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h2 style="margin: 0;">Components Found (<span id="totalComponentsCount">0</span>)</h2>
+                    <button type="button" onclick="toggleComponentsList()" class="icon-btn" id="componentsToggleBtn" style="min-width: auto;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </button>
+                </div>
+                <div id="componentsList" style="display: none; max-height: 300px; overflow-y: auto; border: 1px solid #d0d7de; border-radius: 6px; background: #f8fafc;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <thead style="position: sticky; top: 0; background: #f5f5f5; z-index: 1;">
+                            <tr>
+                                <th style="padding: 8px; text-align: left; border-bottom: 1px solid #d0d7de;">Component</th>
+                                <th style="padding: 8px; text-align: right; border-bottom: 1px solid #d0d7de;">Width</th>
+                                <th style="padding: 8px; text-align: right; border-bottom: 1px solid #d0d7de;">Height</th>
+                                <th style="padding: 8px; text-align: right; border-bottom: 1px solid #d0d7de;">Thickness</th>
+                                <th style="padding: 8px; text-align: left; border-bottom: 1px solid #d0d7de;">Material</th>
+                            </tr>
+                        </thead>
+                        <tbody id="componentsTableBody">
+                        </tbody>
+                    </table>
                 </div>
             </div>
             
@@ -651,6 +677,30 @@
         </div>
     </div>
 
+    <!-- Material Warning Modal -->
+    <div id="materialWarningModal" class="modal" style="z-index: 10001;">
+        <div class="modal-content" style="max-width: 700px; border-left: 4px solid #ff9800;">
+            <span class="close" onclick="closeMaterialWarning()">&times;</span>
+            <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px;">
+                <div style="flex-shrink: 0; width: 48px; height: 48px; background: #fff3e0; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="2">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="margin: 0 0 12px 0; color: #ff9800; font-size: 20px; font-weight: 600;">Material Compatibility Issues</h3>
+                    <p style="color: #656d76; margin: 0 0 16px 0; font-size: 14px;">The following components don't match their sheet specifications:</p>
+                    <div id="materialWarningContent" style="max-height: 400px; overflow-y: auto;"></div>
+                </div>
+            </div>
+            <div style="text-align: right; padding-top: 16px; border-top: 1px solid #d0d7de;">
+                <button onclick="closeMaterialWarning()" style="background: #ff9800; color: white; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">Got it</button>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="app.js"></script>
@@ -792,7 +842,145 @@
 
         function showError(message) {
             console.error('Error:', message);
-            alert(message);
+            
+            // Create a styled modal for errors
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s;';
+            
+            const dialog = document.createElement('div');
+            dialog.style.cssText = 'background: white; padding: 24px; border-radius: 8px; max-width: 600px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.3); animation: slideIn 0.3s;';
+            
+            // Format the message with proper line breaks
+            const formattedMessage = message.replace(/\\n/g, '<br>').replace(/\n/g, '<br>');
+            
+            dialog.innerHTML = `
+                <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px;">
+                    <div style="flex-shrink: 0; width: 48px; height: 48px; background: #fee; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d73a49" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                    </div>
+                    <div style="flex: 1;">
+                        <h3 style="margin: 0 0 12px 0; color: #d73a49; font-size: 18px; font-weight: 600;">Action Required</h3>
+                        <div style="color: #24292e; line-height: 1.6; font-size: 14px; white-space: pre-wrap;">${formattedMessage}</div>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <button onclick="this.closest('[style*=\'position: fixed\']').remove()" style="background: #d73a49; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s;">Got it</button>
+                </div>
+                <style>
+                    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+                    @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+                    button:hover { background: #cb2431 !important; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+                </style>
+            `;
+            
+            modal.appendChild(dialog);
+            document.body.appendChild(modal);
+            
+            // Close on background click
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.remove();
+            });
+            
+            // Close on Escape key
+            const escHandler = (e) => {
+                if (e.key === 'Escape') {
+                    modal.remove();
+                    document.removeEventListener('keydown', escHandler);
+                }
+            };
+            document.addEventListener('keydown', escHandler);
+        }
+        
+        function showMaterialWarning(validationData) {
+            const modal = document.getElementById('materialWarningModal');
+            const content = document.getElementById('materialWarningContent');
+            
+            if (!validationData.errors_by_material) return;
+            
+            let html = '';
+            Object.keys(validationData.errors_by_material).forEach(material => {
+                const errors = validationData.errors_by_material[material];
+                const thicknessErrors = errors.filter(e => e.issue === 'thickness');
+                const sizeErrors = errors.filter(e => e.issue !== 'thickness');
+                
+                html += `<div style="margin-bottom: 20px; padding: 16px; background: #f8fafc; border-radius: 6px; border-left: 3px solid #ff9800;">`;
+                html += `<h4 style="margin: 0 0 12px 0; color: #24292e; font-size: 16px; font-weight: 600;">📋 ${material}</h4>`;
+                
+                if (thicknessErrors.length > 0) {
+                    html += `<div style="margin-bottom: 12px;">`;
+                    html += `<p style="margin: 0 0 8px 0; font-weight: 600; color: #656d76; font-size: 13px;">Thickness Mismatch:</p>`;
+                    html += `<ul style="margin: 0; padding-left: 20px; color: #24292e; font-size: 14px;">`;
+                    thicknessErrors.forEach(err => {
+                        html += `<li style="margin: 4px 0;">${err.component}: <span style="color: #d73a49; font-weight: 600;">${err.part_value}mm</span> ≠ <span style="color: #0366d6; font-weight: 600;">${err.stock_value}mm</span></li>`;
+                    });
+                    html += `</ul></div>`;
+                    
+                    const suggestedThickness = thicknessErrors[0].part_value;
+                    html += `<div style="padding: 12px; background: #fff3e0; border-radius: 4px; margin-top: 12px;">`;
+                    html += `<p style="margin: 0; font-size: 13px; color: #e65100;"><strong>💡 Quick Fix:</strong> Change '${material}' sheet thickness to <strong>${suggestedThickness}mm</strong></p>`;
+                    html += `</div>`;
+                }
+                
+                if (sizeErrors.length > 0) {
+                    html += `<div style="margin-top: 12px;">`;
+                    html += `<p style="margin: 0 0 8px 0; font-weight: 600; color: #656d76; font-size: 13px;">Size Issues:</p>`;
+                    html += `<ul style="margin: 0; padding-left: 20px; color: #24292e; font-size: 14px;">`;
+                    sizeErrors.forEach(err => {
+                        const issueText = err.issue === 'width' ? 'width' : err.issue === 'height' ? 'height' : 'size';
+                        html += `<li style="margin: 4px 0;">${err.component}: ${issueText} <span style="color: #d73a49; font-weight: 600;">${err.part_value}mm</span> > sheet <span style="color: #0366d6; font-weight: 600;">${err.stock_value}mm</span></li>`;
+                    });
+                    html += `</ul></div>`;
+                }
+                
+                html += `</div>`;
+            });
+            
+            html += `<div style="padding: 12px; background: #e3f2fd; border-radius: 6px; border-left: 3px solid #2196f3;">`;
+            html += `<p style="margin: 0; font-size: 13px; color: #1565c0;">✏️ <strong>Next Step:</strong> Update the sheet dimensions in the materials list above and try again.</p>`;
+            html += `</div>`;
+            
+            content.innerHTML = html;
+            modal.style.display = 'block';
+        }
+        
+        function closeMaterialWarning() {
+            document.getElementById('materialWarningModal').style.display = 'none';
+        }
+        
+        function toggleComponentsList() {
+            const list = document.getElementById('componentsList');
+            const btn = document.getElementById('componentsToggleBtn');
+            const isVisible = list.style.display !== 'none';
+            list.style.display = isVisible ? 'none' : 'block';
+            btn.querySelector('svg').style.transform = isVisible ? 'rotate(0deg)' : 'rotate(180deg)';
+        }
+        
+        function updateComponentsList(originalComponents) {
+            const tbody = document.getElementById('componentsTableBody');
+            const count = document.getElementById('totalComponentsCount');
+            
+            if (!originalComponents || originalComponents.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="padding: 16px; text-align: center; color: #656d76;">No components found</td></tr>';
+                count.textContent = '0';
+                return;
+            }
+            
+            count.textContent = originalComponents.length;
+            let html = '';
+            originalComponents.forEach(comp => {
+                html += `<tr style="border-bottom: 1px solid #e1e5e9;">
+                    <td style="padding: 8px;">${comp.name || 'Unnamed'}</td>
+                    <td style="padding: 8px; text-align: right;">${(comp.width || 0).toFixed(1)}</td>
+                    <td style="padding: 8px; text-align: right;">${(comp.height || 0).toFixed(1)}</td>
+                    <td style="padding: 8px; text-align: right;">${(comp.thickness || 0).toFixed(1)}</td>
+                    <td style="padding: 8px;">${comp.material || 'No Material'}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
         }
         
         function showProgressOverlay(message) {

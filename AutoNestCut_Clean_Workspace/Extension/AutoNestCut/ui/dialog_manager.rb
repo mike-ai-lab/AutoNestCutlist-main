@@ -7,6 +7,7 @@ require_relative '../exporters/report_generator' # Ensure ReportGenerator is loa
 require_relative '../processors/model_analyzer' # Ensure ModelAnalyzer is loaded
 require_relative '../processors/nester' # Ensure Nester is loaded
 require_relative '../compatibility' # Ensure Compatibility is loaded for desktop_path etc.
+require_relative '../models/part' # Ensure Part class is loaded
 
 module AutoNestCut
   class UIDialogManager
@@ -36,8 +37,8 @@ module AutoNestCut
           preferences_key: "AutoNestCut_Main",
           scrollable: true,
           resizable: true,
-          width: 360, # Keeping user's specified compact width
-          height: 590 # Keeping user's specified compact height
+          width: 620,
+          height: 420
         )
       else
         @dialog = UI::WebDialog.new(
@@ -96,6 +97,7 @@ module AutoNestCut
       # Handle processing (nesting and report generation)
       @dialog.add_action_callback("process") do |action_context, settings_json|
         begin
+          puts "DEBUG: Process callback started"
           new_settings_from_ui = JSON.parse(settings_json)
           
           # Save global settings from the UI's full settings object
@@ -153,18 +155,25 @@ module AutoNestCut
           latest_settings['stock_materials'] = all_materials_for_nester # Update settings for Nester
 
           # Validate component dimensions before processing
+          puts "DEBUG: Starting validation"
           validation_result = validate_component_dimensions(@parts_by_material, latest_settings['stock_materials'])
+          puts "DEBUG: Validation result: #{validation_result.inspect}"
+          
           if validation_result[:has_errors]
-            @dialog.execute_script("showError('#{validation_result[:message].gsub("'", "\\'")}');")
-            return
+            error_msg = validation_result[:message]
+            puts "DEBUG: Validation error message: #{error_msg}"
+            UI.messagebox(error_msg)
+            next
           end
 
+          puts "DEBUG: Validation passed, starting nesting"
           process_with_async_nesting(latest_settings)
 
         rescue => e
           puts "ERROR in process callback: #{e.message}"
           puts e.backtrace
-          @dialog.execute_script("showError('Error processing: #{e.message.gsub("'", "\\'")}')")
+          error_msg = js_escape(e.message)
+          @dialog.execute_script("showError('Error processing: #{error_msg}')")
           @dialog.execute_script("hideProgressOverlay()")
         end
       end
@@ -224,7 +233,7 @@ module AutoNestCut
             unless File.exist?(full_path)
               File.write(full_path, html_content, encoding: 'UTF-8')
               UI.messagebox("Interactive HTML report exported to Documents: #{filename}")
-              return
+              break
             end
             
             counter += 1
@@ -334,6 +343,17 @@ module AutoNestCut
 
     private
 
+    # Helper method to escape strings for safe JavaScript execution
+    def js_escape(str)
+      return '' if str.nil?
+      str.to_s
+         .gsub('\\', '\\\\')
+         .gsub("\n", '\\n')
+         .gsub("\r", '')
+         .gsub("'", "\\'")  
+         .gsub('"', '\\"')
+    end
+
     def validate_component_dimensions(parts_by_material, stock_materials)
       errors = []
       
@@ -347,42 +367,94 @@ module AutoNestCut
         
         part_types.each do |part_entry|
           part_obj = part_entry.is_a?(Hash) ? part_entry[:part_type] : part_entry
-          next unless part_obj.is_a?(AutoNestCut::Part)
+          next unless part_obj.respond_to?(:width) && part_obj.respond_to?(:height) && part_obj.respond_to?(:thickness)
           
           part_width = part_obj.width.to_f
           part_height = part_obj.height.to_f
           part_thickness = part_obj.thickness.to_f
           
-          # Check thickness compatibility
           if (part_thickness - stock_thickness).abs > 0.1
-            errors << "Invalid thickness: Component '#{part_obj.name}' thickness (#{part_thickness.round(1)}mm) does not match sheet thickness (#{stock_thickness.round(1)}mm). Set the sheet thickness to at least #{part_thickness.round(1)}mm."
+            errors << {
+              component: part_obj.name,
+              material: material_name,
+              issue: 'thickness',
+              part_value: part_thickness.round(1),
+              stock_value: stock_thickness.round(1)
+            }
           end
           
-          # Check if part fits in either orientation
           fits_normal = part_width <= stock_width && part_height <= stock_height
           fits_rotated = part_height <= stock_width && part_width <= stock_height
           
           unless fits_normal || fits_rotated
             if part_width > stock_width && part_height > stock_height
-              errors << "Incompatible component size: Component '#{part_obj.name}' (#{part_width.round(1)}×#{part_height.round(1)}mm) exceeds sheet dimensions (#{stock_width.round(1)}×#{stock_height.round(1)}mm). Adjust the sheet size to at least #{[part_width, part_height].max.round(1)}×#{[part_width, part_height].min.round(1)}mm."
+              errors << {
+                component: part_obj.name,
+                material: material_name,
+                issue: 'size',
+                part_value: "#{part_width.round(1)}×#{part_height.round(1)}",
+                stock_value: "#{stock_width.round(1)}×#{stock_height.round(1)}"
+              }
             elsif part_width > stock_width
-              errors << "Invalid width: Component '#{part_obj.name}' width (#{part_width.round(1)}mm) is larger than sheet width (#{stock_width.round(1)}mm). Increase the sheet width to at least #{part_width.round(1)}mm."
+              errors << {
+                component: part_obj.name,
+                material: material_name,
+                issue: 'width',
+                part_value: part_width.round(1),
+                stock_value: stock_width.round(1)
+              }
             elsif part_height > stock_height
-              errors << "Invalid height: Component '#{part_obj.name}' height (#{part_height.round(1)}mm) is larger than sheet height (#{stock_height.round(1)}mm). Increase the sheet height to at least #{part_height.round(1)}mm."
+              errors << {
+                component: part_obj.name,
+                material: material_name,
+                issue: 'height',
+                part_value: part_height.round(1),
+                stock_value: stock_height.round(1)
+              }
             end
           end
         end
       end
       
       if errors.any?
-        if errors.length == 1
-          { has_errors: true, message: errors.first }
-        else
-          { has_errors: true, message: "Multiple incompatible components found:\n\n#{errors.join('\n\n')}" }
-        end
+        errors_by_material = errors.group_by { |e| e[:material] }
+        message = format_validation_message(errors_by_material)
+        { has_errors: true, errors_by_material: errors_by_material, message: message }
       else
-        { has_errors: false, message: nil }
+        { has_errors: false }
       end
+    end
+
+    def format_validation_message(errors_by_material)
+      msg = "⚠️ COMPATIBILITY ISSUES FOUND\n\n"
+      msg += "The following components don't match their sheet specifications:\n\n"
+      
+      errors_by_material.each do |material, errors|
+        msg += "\n📋 Material: #{material}\n"
+        errors.each do |error|
+          case error[:issue]
+          when 'thickness'
+            msg += "  • #{error[:component]}: thickness #{error[:part_value]}mm ≠ sheet #{error[:stock_value]}mm\n"
+          when 'width'
+            msg += "  • #{error[:component]}: width #{error[:part_value]}mm > sheet #{error[:stock_value]}mm\n"
+          when 'height'
+            msg += "  • #{error[:component]}: height #{error[:part_value]}mm > sheet #{error[:stock_value]}mm\n"
+          when 'size'
+            msg += "  • #{error[:component]}: size #{error[:part_value]}mm > sheet #{error[:stock_value]}mm\n"
+          end
+        end
+      end
+      
+      thickness_errors = errors_by_material.values.flatten.select { |e| e[:issue] == 'thickness' }
+      if thickness_errors.any?
+        suggested_thickness = thickness_errors.first[:part_value]
+        material_name = thickness_errors.first[:material]
+        msg += "\n💡 Quick Fix:\n"
+        msg += "  Change '#{material_name}' sheet thickness to #{suggested_thickness}mm\n"
+      end
+      
+      msg += "\n✏️ Update sheet dimensions in the materials list above and try again."
+      msg
     end
 
     # Sends all initial data (settings, parts, materials, etc.) to the frontend
@@ -398,29 +470,30 @@ module AutoNestCut
 
       # Auto-load detected materials into stock_materials for UI display if they don't exist
       @parts_by_material.each do |material_name, part_types|
+        first_part_entry = part_types.first
+        
+        # Extract the Part object
+        part_obj_from_entry = nil
+        if first_part_entry.is_a?(Hash) && first_part_entry.key?(:part_type)
+          part_obj_from_entry = first_part_entry[:part_type]
+        else
+          part_obj_from_entry = first_part_entry
+        end
+
+        thickness_val = 18.0
+        if part_obj_from_entry.respond_to?(:thickness)
+          thickness_val = part_obj_from_entry.thickness
+        end
+        
         unless current_settings['stock_materials'].key?(material_name)
-          thickness_val = 18.0 # Default fallback thickness
-
-          first_part_entry = part_types.first
-          
-          # Explicitly extract the Part object if it's a hash with :part_type
-          part_obj_from_entry = nil
-          if first_part_entry.is_a?(Hash) && first_part_entry.key?(:part_type)
-            part_obj_from_entry = first_part_entry[:part_type]
-          elsif first_part_entry.is_a?(AutoNestCut::Part) # Fallback if part_types contains Part objects directly
-            part_obj_from_entry = first_part_entry
-          end
-
-          if part_obj_from_entry.is_a?(AutoNestCut::Part) && part_obj_from_entry.respond_to?(:thickness)
-            thickness_val = part_obj_from_entry.thickness
-          end
-          
+          # Create new auto-detected material
           current_settings['stock_materials'][material_name] = {
-            'width' => 2440, # Default board size
+            'width' => 2440,
             'height' => 1220,
-            'thickness' => thickness_val, # Use the determined thickness_val
+            'thickness' => thickness_val,
             'price' => 0,
-            'currency' => current_settings['default_currency'] || 'USD'
+            'currency' => current_settings['default_currency'] || 'USD',
+            'auto_generated' => true
           }
         end
       end
@@ -689,7 +762,6 @@ module AutoNestCut
               total_quantity: total_quantity
             }
           else
-            puts "ERROR: Invalid part data structure: #{part_entry.inspect}"
             nil # Return nil to filter out invalid entries
           end
         end.compact # Remove nil entries

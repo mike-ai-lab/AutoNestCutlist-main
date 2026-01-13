@@ -1,3 +1,4 @@
+/* AutoNestCut Styles - Build 20250119_1445 */
 body {
     font-family: 'Inter', sans-serif;
     margin: 0;
@@ -148,7 +149,8 @@ table, th, td, h1, h2, h3, h4, h5, h6, p, span, div, button, input, select, text
 .tab-content {
     display: none;
     flex: 1;
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .tab-content.active {
@@ -157,7 +159,6 @@ table, th, td, h1, h2, h3, h4, h5, h6, p, span, div, button, input, select, text
 }
 
 .config-container {
-    /* Use full available width so cards and tables go from far left to far right */
     max-width: none;
     margin: 0;
     padding: 24px;
@@ -382,6 +383,12 @@ input:focus {
     align-items: center;
     margin-bottom: 4px;
     border: 1px solid transparent;
+}
+
+#materials_list {
+    min-height: 100px;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .material-used {
@@ -1003,8 +1010,7 @@ tbody tr:hover {
 .container {
     display: flex;
     flex: 1;
-    overflow-y: auto; /* Enable cohesive scrolling for the entire container */
-    overflow-x: hidden;
+    overflow: hidden;
 }
 
 .diagrams-container {
@@ -1013,7 +1019,7 @@ tbody tr:hover {
     padding: 16px;
     background: #ffffff;
     border-right: 1px solid #d0d7de;
-    overflow-y: visible; /* Changed from auto to visible for cohesive scrolling */
+    overflow-y: auto;
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
@@ -1025,10 +1031,10 @@ tbody tr:hover {
     min-width: 400px;
     padding: 16px;
     background: #ffffff;
-    overflow-y: visible; /* Changed from auto to visible for cohesive scrolling */
+    overflow-y: auto;
     overflow-x: hidden;
     min-width: 0;
-    width: 100%; /* Take full width when diagrams are hidden */
+    width: 100%;
 }
 
 #resizer {

@@ -288,7 +288,7 @@ module AutoNestCut
         info_text += "\n"
       end
       
-      UI.messagebox(info_text, MB_OK)
+      UI.messagebox(info_text)
     end
     
     # Method to clear all edge banding properties from selection
